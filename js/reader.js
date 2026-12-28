@@ -5,7 +5,7 @@ import * as I from './icons.js';
 import { esc, toast, fail } from './ui.js';
 import { state, person, nameOf } from './app.js';
 
-let root = null, current = null, bookmarks = [], iframe = null, floatBtn = null;
+let root = null, current = null, bookmarks = [], iframe = null, floatBtn = null, nativeBm = false;
 
 export function closeReader() { if (root) { root.remove(); root = null; current = null; } }
 
@@ -20,9 +20,9 @@ export async function openReader(id) {
   if (r.lang !== getLang()) {
     let q = sb.from('reports').select('id').eq('kind', r.kind).eq('owner_id', r.owner_id).eq('lang', getLang());
     q = r.partner_id ? q.eq('partner_id', r.partner_id) : q.is('partner_id', null);
-    const { data: alt } = await q.limit(1);
+    const { data: alt } = await q.order('updated_at', { ascending: false }).limit(1);
     if (alt && alt[0]) { location.replace('#/read/' + alt[0].id); return; }
-    toast(r.lang === 'vi' ? t('otherLangOnly') : t('otherLangOnlyEn'));
+    // no notice: the books carry their own VI/EN switch
   }
   closeReader(); current = r;
   const title = r.title || (r.kind === 'archive' ? `${t('archiveOf')} ${nameOf(person(r.owner_id))}` : `${nameOf(person(r.owner_id))} & ${nameOf(person(r.partner_id))}`);
@@ -73,6 +73,9 @@ function onFrameLoad() {
   // plain reports with no background of their own get a parchment page instead of the dark frame
   const bg = doc.defaultView.getComputedStyle(doc.body).backgroundColor, hbg = doc.defaultView.getComputedStyle(doc.documentElement).backgroundColor;
   if (/rgba\(0, 0, 0, 0\)|transparent/.test(bg) && /rgba\(0, 0, 0, 0\)|transparent/.test(hbg)) { doc.documentElement.style.background = '#f3ead8'; doc.body.style.color = doc.body.style.color || '#2e2318'; }
+  // books built with their own "mark this passage" button: keep theirs, don't add a second one
+  nativeBm = doc.documentElement?.dataset?.asterBm === 'native';
+  if (nativeBm) return;
   paintMarks();
   const onSelect = () => setTimeout(() => showFloat(doc), 10);
   doc.addEventListener('mouseup', onSelect);
@@ -109,7 +112,7 @@ function showFloat(doc) {
   const block = blockOf(range.startContainer); if (!block) return;
   hideFloat();
   floatBtn = document.createElement('button');
-  floatBtn.className = 'btn btn-sm btn-gold'; floatBtn.style.cssText = `position:fixed;z-index:50;left:${Math.max(10, fr.left + rect.left + rect.width / 2 - 90)}px;top:${Math.max(70, fr.top + rect.top - 48)}px;box-shadow:0 10px 30px rgba(0,0,0,.5)`;
+  floatBtn.className = 'btn btn-sm ah-mark-float'; floatBtn.style.cssText = `position:fixed;z-index:50;left:${Math.max(10, fr.left + rect.left + rect.width / 2 - 90)}px;top:${Math.max(70, fr.top + rect.top - 48)}px`;
   floatBtn.innerHTML = `${I.icon.ribbon} ${t('markPassage')}`;
   floatBtn.addEventListener('mousedown', (e) => e.preventDefault());
   floatBtn.addEventListener('click', async () => {
@@ -124,6 +127,24 @@ function showFloat(doc) {
   document.body.appendChild(floatBtn);
 }
 function hideFloat() { floatBtn?.remove(); floatBtn = null; }
+
+// the book's own ribbon button tells us what was marked, so the site list stays in sync
+window.addEventListener('message', async (e) => {
+  const d = e.data || {};
+  if (!root || !iframe || e.source !== iframe.contentWindow || d.source !== 'aster-book' || d.type !== 'aster:bookmark') return;
+  const quote = norm(d.quote || '').slice(0, 2000); if (!quote) return;
+  const same = (b) => [d.quote, d.vi, d.en].filter(Boolean).some(q => norm(b.quote) === norm(q).slice(0, 2000));
+  try {
+    if (d.op === 'remove') {
+      const ids = bookmarks.filter(same).map(b => b.id);
+      if (ids.length) { const { error } = await sb.from('bookmarks').delete().in('id', ids); if (error) throw error; }
+    } else if (!bookmarks.some(same)) {
+      const { error } = await sb.from('bookmarks').insert({ report_id: current.id, quote }); if (error) throw error;
+      toast(t('marked'));
+    }
+    await loadBookmarks(); if (root.querySelector('.bm-pop')) renderPop();
+  } catch (err) { fail(err); }
+});
 
 function toggleBookmarks() {
   const ex = root.querySelector('.bm-pop'); if (ex) return ex.remove();
@@ -150,6 +171,7 @@ function renderPop() {
 }
 
 function goTo(quote) {
+  if (nativeBm) { iframe.contentWindow.postMessage({ type: 'aster:goto', text: quote.slice(0, 200) }, '*'); return; }
   const doc = iframe.contentDocument; const el = doc && findBlock(doc, quote);
   if (!el) return;
   // let a paged book bring the right spread forward first (hook for the HTML books)
