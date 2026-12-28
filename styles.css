@@ -778,7 +778,7 @@ h1, h2, h3, .sec-head h2, .page-head h1, .feature h3, .sys h3, .login-card h2, .
 .ripple { position: absolute; border-radius: 50%; pointer-events: none; z-index: 0; transform: scale(0); opacity: .55;
   background: radial-gradient(circle, rgba(255,226,180,.55), rgba(255,170,90,.18) 40%, rgba(255,170,90,0) 70%); animation: ripple .75s var(--ease) forwards; }
 @keyframes ripple { to { transform: scale(1); opacity: 0; } }
-.btn > *, .f-cta > * { position: relative; z-index: 1; }
+.btn > :not(.ripple), .f-cta > :not(.ripple) { position: relative; z-index: 1; }
 .btn-lux, .btn-gold, .btn-enter {
   font-family: var(--ny); letter-spacing: .02em; color: #fff3df;
   background: linear-gradient(100deg, rgba(var(--ember),.34) 0%, rgba(246,204,132,.2) 35%, rgba(246,204,132,.06) 65%, rgba(var(--ember),.22) 100%); background-size: 220% 100%; background-position: 0% 0;
@@ -877,3 +877,5 @@ h1, h2, h3, .sec-head h2, .page-head h1, .feature h3, .sys h3, .login-card h2, .
   -webkit-mask: radial-gradient(ellipse at 60% 40%, #000 25%, transparent 72%); mask: radial-gradient(ellipse at 60% 40%, #000 25%, transparent 72%); }
 .email-opt summary em { white-space: nowrap; flex: none; }
 .card-dots{display:none!important}
+span.ripple, .btn > .ripple, .f-cta > .ripple, nav a > .ripple, .langs button > .ripple { position: absolute !important; z-index: 0 !important; }
+.topbar nav a, .langs button, .rel-tab, .tabs button { overflow: hidden; }
