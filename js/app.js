@@ -152,7 +152,7 @@ function renderOnline() {
   const shown = all.slice(0, 5), more = all.length - shown.length;
   const ago = (ts) => { const m = Math.floor((now - ts) / 60000); return m < 1 ? (vi ? 'vừa xong' : 'just now') : vi ? `${m} phút trước` : `${m} min${m > 1 ? 's' : ''} ago`; };
   dock.innerHTML = shown.map(x => `<a class="on-chip${x.live ? '' : ' away'}" href="${x.p.can_view ? '#/profile/' + x.p.id : '#/connections'}" title="${esc(nameOf(x.p))}">
-      <span class="avatar xs">${avIn(x.p)}<i class="live"></i></span><span class="nm">${esc(shortName(x.p))}</span><span class="st">${x.live ? 'online' : ago(x.ts)}</span></a>`).join('')
+      <i class="live"></i><span class="nm">${esc(shortName(x.p))}</span><span class="st">${x.live ? 'online' : ago(x.ts)}</span></a>`).join('')
     + (more > 0 ? `<span class="on-chip more">+${more}</span>` : '');
 }
 setInterval(renderOnline, 60000);
@@ -376,6 +376,9 @@ async function renderConnections(tab) {
   const me = state.me; tab = tab || 'family';
   let reports = [];
   try { const { data, error } = await sb.from('reports').select('id,owner_id,partner_id,relation,title,lang,chart_paths,status').eq('kind', 'connection'); if (error) throw error; reports = data; } catch (e) { fail(e); }
+  const books = {}; // their own book, when it can be opened
+  try { const { data } = await sb.from('reports').select('id,owner_id').eq('kind', 'archive').eq('status', 'published'); (data || []).forEach(r => { books[r.owner_id] = r.id; }); } catch (e) {}
+  const vi = getLang() === 'vi';
   const others = state.people.filter(p => p.id !== me.id).map(p => ({ p, rel: relationWith(p) }))
     // members only see people they are actually linked to by a group (friends: the keeper only)
     .filter(({ p }) => isAdmin() || (p.groups || []).some(g => (me.groups || []).some(m => m.id === g.id)));
@@ -410,7 +413,7 @@ async function renderConnections(tab) {
         ${r && r.chart_paths?.length ? `<div class="thumbs" data-charts='${esc(JSON.stringify(r.chart_paths))}'></div>` : ''}
         <div class="row">
           ${r ? `<a class="btn btn-sm btn-gold" href="#/read/${r.id}">${t('openReport')}</a>` : `<span class="badge">${t('reportSoon')}</span>`}
-          ${p.can_view ? `<a class="btn btn-sm" href="#/profile/${p.id}">${t('viewProfile')}</a>` : ''}
+          ${books[p.id] ? `<a class="btn btn-sm" href="#/read/${books[p.id]}">${vi ? `Xem sách của ${esc(shortName(p))}` : `View ${esc(shortName(p))}’s report`}</a>` : p.can_view ? `<a class="btn btn-sm" href="#/profile/${p.id}">${vi ? `Xem hồ sơ của ${esc(shortName(p))}` : `View ${esc(shortName(p))}’s profile`}</a>` : ''}
         </div></article>`;
     }).join('')}
     ${thirdParty.filter(r => r.relation === tab).map(r => { const a = person(r.owner_id), b = person(r.partner_id); return `<article class="card conn">

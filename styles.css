@@ -1040,3 +1040,18 @@ span.ripple, .btn > .ripple, .f-cta > .ripple, nav a > .ripple, .langs button > 
 .home-hero .cta-row { display: inline-grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .home-hero .cta-row .btn { justify-content: center; width: 100%; box-sizing: border-box; }
 @media (max-width: 760px) { #onlineDock .on-chip { width: 170px; } .home-hero .cta-row { display: grid; grid-template-columns: 1fr; width: 100%; } }
+/* v12: online as quiet text under the header controls; centred badges on connection cards */
+#onlineDock { left: auto; right: 4vw; bottom: auto; top: 78px; gap: 4px; align-items: flex-end; }
+#onlineDock .on-chip, #onlineDock .on-chip.away { width: auto; padding: 0; gap: 7px; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; animation: fadeIn .6s ease both; }
+#onlineDock .on-chip:hover { transform: none; }
+#onlineDock .on-chip:hover .nm { color: #ffe2b8; }
+#onlineDock .live { position: static; width: 7px; height: 7px; border: 0; flex: none; }
+#onlineDock .on-chip.away .live { background: #6c7180; }
+#onlineDock .on-chip .nm { flex: none; font-family: var(--serif, serif); font-size: 13px; color: var(--text); }
+#onlineDock .on-chip .st { font-size: 10.5px; letter-spacing: .12em; }
+#onlineDock .on-chip.away .st { font-size: 11.5px; letter-spacing: 0; }
+#onlineDock .on-chip.more { font-size: 12px; }
+@keyframes livePulse { 0%,100% { opacity: .55; box-shadow: 0 0 2px #4ee08a; transform: scale(.85); } 50% { opacity: 1; box-shadow: 0 0 9px #4ee08a; transform: scale(1.1); } }
+@media (max-width: 760px) { #onlineDock { right: 14px; top: 64px; } #onlineDock .on-chip { width: auto; } #onlineDock .on-chip .st { display: inline; } }
+.conn .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.conn .row .badge { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; line-height: 1; box-sizing: border-box; margin: 0; }
