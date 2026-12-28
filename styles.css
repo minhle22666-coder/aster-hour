@@ -1074,3 +1074,15 @@ span.ripple, .btn > .ripple, .f-cta > .ripple, nav a > .ripple, .langs button > 
 .has-book .book3d .letter-tuck { display: none; }
 .arc-hint { font-family: var(--display); font-style: italic; color: var(--mute); font-size: 16px; margin: 0; animation: hintPulse 3.2s ease-in-out infinite; }
 @keyframes hintPulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+/* v15: camera dive into the cover, then the book's own opening */
+.archive-stage.dive .book-zoom { animation: diveIn 1.05s cubic-bezier(.55,0,.75,.2) forwards; }
+@keyframes diveIn { 0% { transform: none; } 30% { transform: scale(1.06); } 100% { transform: scale(3.4) translateY(4%); } }
+.book3d.diving { animation: none; transform: rotateY(0) rotateX(0); transition: transform .5s var(--ease); }
+.archive-stage.dive .book-float { animation-play-state: paused; }
+.archive-stage.dive .book-glow { transition: transform 1s, opacity 1s; transform: scale(1.8); opacity: 1; }
+.dive-veil { position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255,226,180,.55), rgba(20,26,46,.92) 45%, #0b1020 75%); animation: veilIn .95s ease-in forwards; transition: opacity .9s ease; }
+.dive-veil.out { opacity: 0 !important; animation: none; }
+@keyframes veilIn { 0% { opacity: 0; } 55% { opacity: .35; } 100% { opacity: 1; } }
+.reader.arrive { animation: readerIn .9s ease both; }
+@keyframes readerIn { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }

@@ -55,7 +55,7 @@ export async function openReader(id) {
   }
   closeReader(); current = r;
   const title = r.title || (r.kind === 'archive' ? `${t('archiveOf')} ${nameOf(person(r.owner_id))}` : `${nameOf(person(r.owner_id))} & ${nameOf(person(r.partner_id))}`);
-  root = document.createElement('div'); root.className = 'reader';
+  root = document.createElement('div'); root.className = 'reader' + (sessionStorage.getItem('ah_arrive') ? ' arrive' : ''); sessionStorage.removeItem('ah_arrive');
   root.innerHTML = `
     <div class="reader-bar">
       <button class="btn btn-sm" id="rBack">${I.icon.back} <span>${t('back')}</span></button>
