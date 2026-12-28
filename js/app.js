@@ -26,21 +26,34 @@ document.addEventListener('click', (e) => {
 onLang(() => { if (!state.session) renderLogin(); else route(); });
 document.addEventListener('click', (e) => { if (!e.target.closest('#userMenu, #userBtn')) document.getElementById('userMenu')?.classList.remove('open'); if (!e.target.closest('#mainNav, #burger')) document.getElementById('mainNav')?.classList.remove('open'); });
 
+// press feedback: a ripple of light from where the finger or cursor touched
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('.btn, .f-cta, .topbar nav a, .langs button, .rel-tab, .tabs button, .feature');
+  if (!b || b.disabled) return;
+  const host = b.classList.contains('feature') ? b.querySelector('.f-cta') : b;
+  if (!host) return;
+  const r = host.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;
+  const s = document.createElement('span'); s.className = 'ripple';
+  s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+  host.appendChild(s); setTimeout(() => s.remove(), 750);
+});
+
 // ---------------- login ----------------
 function renderLogin(errMsg = '') {
-  setScene('login'); closeReader();
+  setScene('login'); closeReader(); document.body.dataset.page = 'login';
   const remember = localStorage.getItem('ah_remember') !== '0';
   app.innerHTML = `
   <div class="login-top"><div class="brand">${I.logo()}<span class="wordmark">Aster &amp; Hour</span></div>${langSwitch()}</div>
   <main class="login">
     <section class="hero fade-in">
-      <h1>Aster <span class="amp">&amp;</span><br>Hour</h1>
+      <h1 class="title-lux"><span>Aster</span> <span class="amp">&amp;</span><br><span>Hour</span></h1>
       ${slogan()}
       <p>${t('heroBlurb')}</p>
       <div class="sys-row"><span>${I.sigilAstro()} ${t('sysAstro')}</span><span>${I.sigilNum()} ${t('sysNum')}</span><span>${I.sigilTuvi()} ${t('sysTuvi')}</span></div>
     </section>
     <section class="glass login-card fade-in" style="animation-delay:.15s">
-      <span class="corner-fire" aria-hidden="true"></span><span class="card-light" aria-hidden="true"></span><span class="card-dots" aria-hidden="true"></span>
+      <span class="corner-fire" aria-hidden="true"></span><img class="corner-star" src="/assets/glint.webp" alt="" aria-hidden="true"><span class="card-light" aria-hidden="true"></span><span class="card-dots" aria-hidden="true"></span>
       <div class="head"><h2>${t('welcomeBack')}</h2><div class="sub">${t('stepIn')}</div></div>
       <form id="loginForm" autocomplete="on" novalidate>
         <div class="field">${I.icon.user}<input id="u" name="username" autocomplete="username" placeholder="${t('username')}" aria-label="${t('username')}" required></div>
@@ -64,7 +77,7 @@ function renderLogin(errMsg = '') {
     e.preventDefault();
     const u = $('#u').value.trim(), p = pw.value, em = $('#em').value.trim();
     if (!u || !p) return;
-    const btn = $('#go'); btn.disabled = true; btn.querySelector('span').textContent = t('loggingIn');
+    const btn = $('#go'); btn.disabled = true; btn.classList.add('is-loading'); btn.querySelector('span').textContent = t('loggingIn');
     localStorage.setItem('ah_remember', $('#rem').checked ? '1' : '0');
     try {
       const email = await rpc('login_email', { p_name: u });
@@ -135,7 +148,7 @@ export async function signOut() {
 
 // ---------------- shell ----------------
 function shell(active, inner, scene = 'home') {
-  setScene(scene);
+  setScene(scene); document.body.dataset.page = 'app';
   const me = state.me;
   const nav = [['home', t('navHome'), I.icon.home], ['archive', t('navArchive'), I.icon.book], ['connections', t('navConnections'), I.icon.link], ['observatory', t('navObservatory'), I.icon.planet]];
   app.innerHTML = `
@@ -147,7 +160,7 @@ function shell(active, inner, scene = 'home') {
       ${langSwitch()}
       <button class="btn btn-icon burger" type="button" aria-label="menu" id="burger">${I.icon.menu}</button>
       <div style="position:relative">
-        <button class="userbtn" type="button" id="userBtn" aria-haspopup="true"><span class="avatar">${esc(initials(nameOf(me)))}</span></button>
+        <button class="userbtn" type="button" id="userBtn" aria-haspopup="true" aria-label="${t('profile')}"><span class="avatar ring"><span>${esc(initials(nameOf(me)))}</span></span></button>
         <div class="menu card" id="userMenu">
           <div class="who">${esc(nameOf(me))}<div class="mute" style="font-size:13px;font-family:var(--serif)">${isAdmin() ? t('admin') : t('member')}</div></div>
           <a href="#/profile/${me.id}">${I.icon.user} ${t('profile')}</a>

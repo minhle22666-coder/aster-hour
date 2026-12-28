@@ -7,6 +7,9 @@ const PHOTO = { w: 1672, h: 941, star: [1105, 277] };
 
 export function initSky(canvas) {
   cvs = canvas; ctx = cvs.getContext('2d');
+  // fade the photograph in once it has actually arrived, so the first paint is never half-drawn
+  const ph = new Image(); ph.onload = ph.onerror = () => document.body.classList.add('bg-ready'); ph.src = '/assets/home.webp';
+  setTimeout(() => document.body.classList.add('bg-ready'), 2500);
   addEventListener('resize', resize, { passive: true });
   // once the reader scrolls into content, the photograph's glint steps back so it never sits on text
   addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 160), { passive: true });
@@ -48,6 +51,7 @@ function placeGlints() {
   const [x, y, s] = photoPoint(...PHOTO.star);
   const w = Math.max(110, 190 * s), h = w * 620 / 700;
   g.style.width = w + 'px'; g.style.left = (x - w / 2) + 'px'; g.style.top = (y - h / 2) + 'px';
+  g.classList.add('placed');
 }
 
 function draw(now) {
