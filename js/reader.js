@@ -68,7 +68,7 @@ export async function openReader(id) {
       <div class="page-turn"><div class="leaf"></div></div></div>`;
   document.body.appendChild(root);
   setTimeout(() => root?.querySelector('.page-turn')?.remove(), 1300);
-  root.querySelector('#rBack').addEventListener('click', () => { if (history.length > 1) history.back(); else location.hash = r.kind === 'archive' ? '#/archive' : '#/connections'; });
+  root.querySelector('#rBack').addEventListener('click', () => { if (history.length > 1) history.back(); else location.hash = r.kind === 'archive' ? '#/home' : '#/connections'; });
   root.querySelector('#rBm').addEventListener('click', toggleBookmarks);
   root.querySelector('#rPlain').addEventListener('click', () => downloadPlain(title));
 

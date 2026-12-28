@@ -1055,3 +1055,8 @@ span.ripple, .btn > .ripple, .f-cta > .ripple, nav a > .ripple, .langs button > 
 @media (max-width: 760px) { #onlineDock { right: 14px; top: 64px; } #onlineDock .on-chip { width: auto; } #onlineDock .on-chip .st { display: inline; } }
 .conn .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .conn .row .badge { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; line-height: 1; box-sizing: border-box; margin: 0; }
+/* v13: online list in tidy columns */
+#onlineDock { display: grid; grid-template-columns: auto auto auto; column-gap: 8px; row-gap: 5px; align-items: center; justify-items: start; }
+#onlineDock .on-chip, #onlineDock .on-chip.away { display: contents; }
+#onlineDock .on-chip .live { justify-self: center; }
+#onlineDock .on-chip.more { display: block; grid-column: 1 / -1; justify-self: end; }

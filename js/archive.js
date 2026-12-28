@@ -14,20 +14,9 @@ export async function renderArchive(page, whoId) {
   const report = reports.find(r => r.lang === getLang()) || reports[0];
   const seen = localStorage.getItem('ah_letter_' + state.me.id) === '1';
 
-  // the real book exists: no decorative cover; let them choose to begin again or pick up where they stopped
+  // the real book exists: open it straight away at its own 3D cover
   if (report && (!isAdmin() || who.id === state.me.id)) {
-    const vi = getLang() === 'vi';
-    let ch = -1; try { const bid = localStorage.getItem('ah_bid_' + report.id); if (bid) ch = JSON.parse(localStorage.getItem('aster2:' + bid + ':ch') ?? '-1'); } catch (e) {}
-    page.innerHTML = `<div class="arc-open fade-in">
-      <div class="arc-card glass"><div class="arc-emb">${I.emblemArchive()}</div>
-        <div class="eyebrow">${t('tierI')}</div><h1>${t('archiveOf')} <em>${esc(nameOf(who))}</em></h1>
-        <p>${t('archiveIntro')}</p>
-        <div class="arc-btns">
-          <button class="btn btn-lux" id="fromStart"><span>${vi ? 'Mở sách từ đầu' : 'Open from the beginning'}</span></button>
-          ${ch >= 0 ? `<a class="btn btn-quiet" href="#/read/${report.id}">${vi ? 'Đọc tiếp · Chương ' : 'Continue · Chapter '}${ch + 1} ${I.icon.arrow}</a>` : ''}
-        </div></div></div>`;
-    page.querySelector('#fromStart').addEventListener('click', () => { sessionStorage.setItem('ah_start', report.id); location.hash = '#/read/' + report.id; });
-    return;
+    sessionStorage.setItem('ah_start', report.id); location.replace('#/read/' + report.id); return;
   }
   page.innerHTML = `
     ${isAdmin() ? `<div style="display:flex;justify-content:flex-end;gap:10px;align-items:center;margin-bottom:8px"><span class="mute" style="font-style:italic">${t('preview')}:</span>
