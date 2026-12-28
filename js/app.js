@@ -1,0 +1,357 @@
+import { sb, rpc, signedUrl, clearUrlCache } from './sb.js';
+import { t, getLang, setLang, onLang } from './i18n.js';
+import { initSky, setScene } from './sky.js';
+import { playIntro } from './intro.js';
+import * as I from './icons.js';
+import { esc, $, $$, initials, toast, fail, lightbox, fmtDate } from './ui.js';
+import { renderArchive } from './archive.js';
+import { openReader, closeReader } from './reader.js';
+import { renderAdmin } from './admin.js';
+
+export const state = { session: null, me: null, people: [], online: new Set(), presence: null };
+const app = document.getElementById('app');
+initSky(document.getElementById('sky'));
+
+// ---------------- language switch ----------------
+export function langSwitch() {
+  const l = getLang();
+  return `<div class="langs" role="group" aria-label="${t('language')}">
+    <button type="button" data-lang="en" class="${l === 'en' ? 'on' : ''}" aria-pressed="${l === 'en'}">${I.flagEN}<span>EN</span></button>
+    <button type="button" data-lang="vi" class="${l === 'vi' ? 'on' : ''}" aria-pressed="${l === 'vi'}">${I.flagVN}<span>VI</span></button></div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-lang]');
+  if (b) { setLang(b.dataset.lang); if (state.session) rpc('update_my_settings', { p_email: null, p_lang: b.dataset.lang }).catch(() => {}); }
+});
+onLang(() => { if (!state.session) renderLogin(); else route(); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#userMenu, #userBtn')) document.getElementById('userMenu')?.classList.remove('open'); if (!e.target.closest('#mainNav, #burger')) document.getElementById('mainNav')?.classList.remove('open'); });
+
+// ---------------- login ----------------
+function renderLogin(errMsg = '') {
+  setScene('login'); closeReader();
+  const remember = localStorage.getItem('ah_remember') !== '0';
+  app.innerHTML = `
+  <div class="login-top"><div class="brand">${I.star4()}<span>Aster &amp; Hour</span></div>${langSwitch()}</div>
+  <main class="login">
+    <section class="hero fade-in">
+      <h1>Aster <span class="amp">&amp;</span><br>Hour</h1>
+      <div class="tag">${t('tagline1')}<br>${t('tagline2')}</div>
+      <div class="rule">${I.star4()}</div>
+      <p>${t('heroBlurb')}</p>
+    </section>
+    <section class="card login-card fade-in" style="animation-delay:.15s">
+      <div class="head">${I.star4()}<h2>${t('welcomeBack')}</h2><div class="sub">${t('stepIn')}</div></div>
+      <form id="loginForm" autocomplete="on" novalidate>
+        <div class="field">${I.icon.user}<input id="u" name="username" autocomplete="username" placeholder="${t('username')}" aria-label="${t('username')}" required></div>
+        <div class="field">${I.icon.lock}<input id="p" name="password" type="password" autocomplete="current-password" placeholder="${t('password')}" aria-label="${t('password')}" required>
+          <button type="button" class="eye" aria-label="show password">${I.icon.eyeOff}</button></div>
+        <label class="check"><input type="checkbox" id="rem" ${remember ? 'checked' : ''}> ${t('remember')}</label>
+        <div class="field">${I.icon.mail}<input id="em" name="email" type="email" autocomplete="email" placeholder="${t('emailOpt')}" aria-label="${t('emailOpt')}"></div>
+        <p class="why">${t('emailWhy')}</p>
+        <div class="err" role="alert">${esc(errMsg)}</div>
+        <button class="btn btn-gold" type="submit" id="go">${t('login')} ${I.star4()}</button>
+      </form>
+      <div class="hint">${t('loginHint')}</div>
+    </section>
+  </main>`;
+  const pw = $('#p');
+  $('.eye').addEventListener('click', (e) => { const show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; e.currentTarget.innerHTML = show ? I.icon.eye : I.icon.eyeOff; });
+  $('#loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const u = $('#u').value.trim(), p = pw.value, em = $('#em').value.trim();
+    if (!u || !p) return;
+    const btn = $('#go'); btn.disabled = true; btn.textContent = t('loggingIn');
+    localStorage.setItem('ah_remember', $('#rem').checked ? '1' : '0');
+    try {
+      const email = await rpc('login_email', { p_name: u });
+      if (!email) throw new Error('bad');
+      const { error } = await sb.auth.signInWithPassword({ email, password: p });
+      if (error) throw error;
+      if (em) await rpc('update_my_settings', { p_email: em, p_lang: getLang() }).catch(() => {});
+      else await rpc('update_my_settings', { p_email: null, p_lang: getLang() }).catch(() => {});
+      await afterSignIn(true);
+    } catch (err) {
+      console.warn(err);
+      renderLogin(t('badLogin'));
+      $('#u').value = u;
+    }
+  });
+}
+
+// ---------------- session ----------------
+async function loadPeople() {
+  const rows = await rpc('get_people');
+  state.people = rows || [];
+  state.me = state.people.find(p => p.id === state.session.user.id) || null;
+}
+export const isAdmin = () => state.me?.role === 'admin';
+export const person = (id) => state.people.find(p => p.id === id);
+export const nameOf = (p) => p ? p.display_name || p.username : '';
+export async function refreshPeople() { await loadPeople(); }
+
+let heartbeat;
+async function afterSignIn(fresh) {
+  const { data } = await sb.auth.getSession();
+  state.session = data.session;
+  if (!state.session) return renderLogin();
+  try { await loadPeople(); } catch (e) { fail(e); }
+  if (!state.me) { await sb.auth.signOut(); return renderLogin(); }
+  if (!localStorage.getItem('ah_lang') && state.me.lang) setLang(state.me.lang);
+  startPresence();
+  clearInterval(heartbeat); rpc('touch').catch(() => {});
+  heartbeat = setInterval(() => rpc('touch').catch(() => {}), 60000);
+  if (fresh) {
+    app.innerHTML = '';
+    await playIntro(getLang());
+    location.hash = '#/home';
+  }
+  route();
+}
+
+function startPresence() {
+  if (state.presence) return;
+  const ch = sb.channel('aster-online', { config: { presence: { key: state.session.user.id } } });
+  ch.on('presence', { event: 'sync' }, () => {
+    state.online = new Set(Object.keys(ch.presenceState()));
+    document.dispatchEvent(new CustomEvent('presence'));
+  });
+  ch.subscribe(async (status) => { if (status === 'SUBSCRIBED') await ch.track({ at: Date.now() }); });
+  state.presence = ch;
+}
+
+export async function signOut() {
+  clearInterval(heartbeat);
+  if (state.presence) { await sb.removeChannel(state.presence); state.presence = null; }
+  await sb.auth.signOut();
+  state.session = null; state.me = null; state.people = []; clearUrlCache();
+  location.hash = ''; renderLogin();
+}
+
+// ---------------- shell ----------------
+function shell(active, inner, scene = 'home') {
+  setScene(scene);
+  const me = state.me;
+  const nav = [['home', t('navHome')], ['archive', t('navArchive')], ['connections', t('navConnections')], ['observatory', t('navObservatory')]];
+  app.innerHTML = `
+  <header class="topbar">
+    <a class="brand" href="#/home">${I.star4()}<span>Aster &amp; Hour</span></a>
+    <nav id="mainNav">${nav.map(([k, l]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${l}</a>`).join('')}
+      ${isAdmin() ? `<a href="#/admin" class="${active === 'admin' ? 'on' : ''}">${t('navAdmin')}</a>` : ''}</nav>
+    <div class="topright">
+      ${langSwitch()}
+      <button class="btn btn-icon burger" type="button" aria-label="menu" id="burger">${I.icon.menu}</button>
+      <div style="position:relative">
+        <button class="userbtn" type="button" id="userBtn" aria-haspopup="true"><span class="avatar">${esc(initials(nameOf(me)))}</span></button>
+        <div class="menu card" id="userMenu">
+          <div class="who">${esc(nameOf(me))}<div class="mute" style="font-size:13px;font-family:var(--serif)">${isAdmin() ? t('admin') : t('member')}</div></div>
+          <a href="#/profile/${me.id}">${I.icon.user} ${t('profile')}</a>
+          <a href="#/settings">${I.icon.gear} ${t('settings')}</a>
+          ${isAdmin() ? `<a href="#/admin">${I.icon.desk} ${t('navAdmin')}</a>` : ''}
+          <button type="button" id="replay">${I.star4()} ${getLang() === 'vi' ? 'Xem lại đoạn mở đầu' : 'Replay the opening'}</button>
+          <button type="button" id="logout">${I.icon.back} ${t('signOut')}</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main class="page fade-in" id="page">${inner}</main>`;
+  const menu = $('#userMenu');
+  $('#userBtn').addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('open'); });
+  $('#burger').addEventListener('click', () => $('#mainNav').classList.toggle('open'));
+  $('#logout').addEventListener('click', signOut);
+  $('#replay').addEventListener('click', async () => { await playIntro(getLang()); });
+  return $('#page');
+}
+
+// ---------------- views ----------------
+function systemsHtml(p) {
+  const s = p.summary || {}; const a = s.astrology || {}, n = s.numerology || {}, v = s.tuvi || {};
+  const row = (label, val) => `<dt>${label}</dt><dd class="${val ? '' : 'nil'}">${val ? esc(val) : t('notYet')}</dd>`;
+  return `<div class="systems">
+    <article class="card sys">${I.sigilAstro('sigil')}<h3>${t('sysAstro')}</h3><div class="s-sub">${t('sysAstroSub')}</div>
+      <dl>${row(t('sun'), a.sun)}${row(t('moon'), a.moon)}${row(t('rising'), a.rising)}</dl></article>
+    <article class="card sys">${I.sigilNum('sigil')}<h3>${t('sysNum')}</h3><div class="s-sub">${t('sysNumSub')}</div>
+      <dl>${row(t('lifePath'), n.life_path)}${row(t('expression'), n.expression)}${row(t('soulUrge'), n.soul_urge)}</dl></article>
+    <article class="card sys">${I.sigilTuvi('sigil')}<h3>${t('sysTuvi')}</h3><div class="s-sub">${t('sysTuviSub')}</div>
+      <dl>${row(t('tvYear'), v.year)}${row(t('tvElement'), v.element)}${row(t('tvMain'), v.main_stars)}</dl></article>
+  </div>`;
+}
+
+function renderHome() {
+  const me = state.me; const first = nameOf(me).split(' ').slice(-1)[0];
+  const page = shell('home', `
+    <section class="home-hero">
+      <div class="rule">${I.star4()}</div>
+      <div class="greet">${t('greet')} ${esc(getLang() === 'vi' ? first : nameOf(me))}.</div>
+      <h1>${t('tagline1')}<br>${t('tagline2')}</h1>
+      <p>${t('greetSub')}</p>
+      <a class="btn" href="#/archive" style="margin-top:18px">${t('navArchive')} ${I.star4()}</a>
+    </section>
+    <section class="tiers">
+      <a class="tier" href="#/archive">${I.emblemArchive()}<div class="num">${t('tierI')}</div><h3>The Archive</h3><p>${t('archiveDesc')}</p><span class="go">${t('discover')} ${I.icon.arrow}</span></a>
+      <a class="tier" href="#/connections">${I.emblemConnections()}<div class="num">${t('tierII')}</div><h3>The Connections</h3><p>${t('connectionsDesc')}</p><span class="go">${t('discover')} ${I.icon.arrow}</span></a>
+      <a class="tier" href="#/observatory">${I.emblemObservatory()}<div class="num">${t('tierIII')}</div><h3>The Observatory</h3><p>${t('observatoryDesc')}</p><span class="badge">${t('comingSoon')}</span></a>
+    </section>
+    <section class="passport">
+      <div class="passport-head"><h2>${t('journey')}</h2><div class="rule">${I.star4()}</div><a href="#/profile/${me.id}" class="gold" style="white-space:nowrap;font-style:italic">${t('viewProfile')} ${I.icon.arrow}</a></div>
+      ${systemsHtml(me)}
+    </section>`, 'home');
+}
+
+async function renderProfile(id) {
+  const p = person(id);
+  if (!p || !p.can_view) { shell('', `<div class="empty-state">${I.sigilTuvi()}<p>${t('noAccess')}</p></div>`, 'plain'); return; }
+  const lang = getLang();
+  const born = p.birth_date ? `${t('born')} ${fmtDate(p.birth_date, lang)}${p.birth_time ? ` ${t('at')} ${p.birth_time.slice(0, 5)}` : ''}${p.birth_place ? ` ${t('in')} ${esc(p.birth_place)}` : ''}` : t('notYet');
+  const chips = (p.groups || []).map(g => `<span class="chip ${g.kind}">${t(g.kind)}</span>`).join('');
+  const page = shell(id === state.me.id ? '' : 'connections', `
+    <section class="profile-head">
+      <span class="avatar">${esc(initials(nameOf(p)))}</span>
+      <div><div class="eyebrow">${t('profileOf')}</div><h1>${esc(nameOf(p))}</h1>
+      <div class="meta">${p.full_name && p.full_name !== nameOf(p) ? esc(p.full_name) + ' · ' : ''}${born}</div><div style="margin-top:6px">${p.role === 'admin' ? `<span class="chip admin">${t('admin')}</span>` : ''}${chips}</div></div>
+    </section>
+    ${systemsHtml(p)}
+    <div class="chartpair">
+      <div class="card chartbox"><h4>${I.sigilTuvi()} ${t('chartTuvi')}</h4><div class="frame empty" data-path="${esc(p.tuvi_chart_path || '')}">${I.sigilTuvi()}${t('chartMissing')}</div></div>
+      <div class="card chartbox"><h4>${I.sigilAstro()} ${t('chartNatal')}</h4><div class="frame empty" data-path="${esc(p.natal_chart_path || '')}">${I.sigilAstro()}${t('chartMissing')}</div></div>
+    </div>`, 'plain');
+  for (const fr of $$('.frame[data-path]', page)) {
+    const path = fr.dataset.path; if (!path) continue;
+    const url = await signedUrl('charts', path);
+    if (!url) continue;
+    fr.classList.remove('empty'); fr.innerHTML = `<img src="${esc(url)}" alt="" title="${t('enlarge')}">`;
+    fr.addEventListener('click', () => lightbox(url));
+  }
+}
+
+function renderSettings() {
+  const me = state.me;
+  const page = shell('', `
+    <div class="page-head"><h1>${t('settingsTitle')}</h1><div class="rule">${I.star4()}</div></div>
+    <div style="max-width:560px;margin:0 auto">
+      <div class="card panel"><h3>${t('email')}</h3><p class="mute" style="margin-top:-6px;font-size:15px">${t('emailWhy')}</p>
+        <div class="field">${I.icon.mail}<input id="sEm" type="email" value="${esc(me.contact_email || '')}" placeholder="name@example.com"></div>
+        <div style="margin-top:14px"><button class="btn btn-sm btn-gold" id="sEmGo">${t('saveEmail')}</button></div></div>
+      <div class="card panel"><h3>${t('changePw')}</h3>
+        <form id="pwForm"><input type="text" autocomplete="username" value="${esc(me.username)}" hidden>
+        <div class="field">${I.icon.lock}<input id="sPw" type="password" autocomplete="new-password" placeholder="${t('newPassword')}"></div>
+        <div style="margin-top:14px"><button class="btn btn-sm btn-gold" type="submit">${t('changePw')}</button></div></form></div>
+      <div class="card panel"><h3>${t('language')}</h3>${langSwitch()}</div>
+    </div>`, 'plain');
+  $('#sEmGo').addEventListener('click', async () => {
+    try { await rpc('update_my_settings', { p_email: $('#sEm').value.trim(), p_lang: null }); me.contact_email = $('#sEm').value.trim(); toast(t('emailSaved')); } catch (e) { fail(e); }
+  });
+  $('#pwForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); const v = $('#sPw').value;
+    if (v.length < 6) return toast(t('pwShort'), true);
+    try { await rpc('change_my_password', { p_password: v }); $('#sPw').value = ''; toast(t('pwChanged')); } catch (err) { fail(err); }
+  });
+}
+
+// relationship between me and someone, from shared groups
+export function relationWith(p) {
+  const mine = new Set((state.me.groups || []).map(g => g.id));
+  const shared = (p.groups || []).filter(g => mine.has(g.id)).map(g => g.kind);
+  if (shared.includes('family')) return 'family';
+  if (shared.includes('lover')) return 'lover';
+  return 'friend';
+}
+
+async function renderConnections(tab) {
+  const me = state.me; tab = tab || 'family';
+  let reports = [];
+  try { const { data, error } = await sb.from('reports').select('id,owner_id,partner_id,relation,title,lang,chart_paths,status').eq('kind', 'connection'); if (error) throw error; reports = data; } catch (e) { fail(e); }
+  const others = state.people.filter(p => p.id !== me.id).map(p => ({ p, rel: relationWith(p) }))
+    // members only see people they are actually linked to by a group (friends: the keeper only)
+    .filter(({ p }) => isAdmin() || (p.groups || []).some(g => (me.groups || []).some(m => m.id === g.id)));
+  const pairReport = (pid) => {
+    const rs = reports.filter(r => (r.owner_id === me.id && r.partner_id === pid) || (r.partner_id === me.id && r.owner_id === pid) || (isAdmin() && (r.owner_id === pid || r.partner_id === pid) && (r.owner_id === me.id || r.partner_id === me.id)));
+    return rs.find(r => r.lang === getLang()) || rs[0];
+  };
+  // admin also sees reports between two other people
+  const thirdParty = isAdmin() ? reports.filter(r => r.owner_id !== me.id && r.partner_id !== me.id) : [];
+  const list = others.filter(o => o.rel === tab);
+  const counts = { family: others.filter(o => o.rel === 'family').length, friend: others.filter(o => o.rel === 'friend').length };
+  const tabBtn = (k, mark, extra = '') => `<a class="rel-tab ${tab === k ? 'on' : ''}" href="#/connections/${k}">${mark} ${t(k === 'friend' ? 'friends' : k)} ${extra}</a>`;
+  let body;
+  if (tab === 'lover') {
+    body = `<div class="card obs-card" style="max-width:640px;margin:0 auto"><span class="orbit"></span>${I.markLover('big')}<h3>${t('lover')}</h3><p>${t('loverSoon')}</p><span class="badge">${t('upcoming')}</span></div>`;
+  } else if (!list.length) {
+    body = `<div class="empty-state">${I.emblemConnections()}<p>${t('noConnections')}</p></div>`;
+  } else {
+    // constellation layout
+    const n = list.length;
+    const nodes = list.map((o, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n + (n === 1 ? Math.PI / 2 : 0); return { ...o, x: 50 + Math.cos(a) * 38, y: 50 + Math.sin(a) * 36 }; });
+    body = `<div class="constellation">
+      <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none">${nodes.map(nd => `<line x1="50" y1="50" x2="${nd.x}" y2="${nd.y}" stroke="rgba(216,191,148,.45)" stroke-width=".15" stroke-dasharray=".6 .8" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
+      <button class="node me" style="left:50%;top:50%" type="button"><span class="avatar">${esc(initials(nameOf(me)))}</span><span>${t('you')}</span></button>
+      ${nodes.map(nd => `<button class="node" type="button" data-go="${nd.p.id}" style="left:${nd.x}%;top:${nd.y}%"><span class="avatar ghost">${esc(initials(nameOf(nd.p)))}</span><span>${esc(nameOf(nd.p))}</span></button>`).join('')}
+    </div>
+    <div class="conn-grid">${list.map(({ p, rel }) => {
+      const r = pairReport(p.id);
+      return `<article class="card conn" id="c-${p.id}">
+        <div class="pair"><span class="avatar sm">${esc(initials(nameOf(me)))}</span><span class="link">${I.star4()}</span><span class="avatar sm ghost">${esc(initials(nameOf(p)))}</span></div>
+        <div><h3>${esc(nameOf(p))}</h3><span class="chip ${rel}">${rel === 'family' ? I.markFamily() : I.markFriend()} ${t(rel)}</span></div>
+        ${r && r.chart_paths?.length ? `<div class="thumbs" data-charts='${esc(JSON.stringify(r.chart_paths))}'></div>` : ''}
+        <div class="row">
+          ${r ? `<a class="btn btn-sm btn-gold" href="#/read/${r.id}">${t('openReport')}</a>` : `<span class="badge">${t('reportSoon')}</span>`}
+          ${p.can_view ? `<a class="btn btn-sm" href="#/profile/${p.id}">${t('viewProfile')}</a>` : ''}
+        </div></article>`;
+    }).join('')}
+    ${thirdParty.filter(r => r.relation === tab).map(r => { const a = person(r.owner_id), b = person(r.partner_id); return `<article class="card conn">
+        <div class="pair"><span class="avatar sm ghost">${esc(initials(nameOf(a)))}</span><span class="link">${I.star4()}</span><span class="avatar sm ghost">${esc(initials(nameOf(b)))}</span></div>
+        <div><h3>${esc(nameOf(a))} &amp; ${esc(nameOf(b))}</h3><span class="chip ${r.relation}">${t(r.relation)}</span></div>
+        <div class="row"><a class="btn btn-sm btn-gold" href="#/read/${r.id}">${t('openReport')}</a></div></article>`; }).join('')}
+    </div>`;
+  }
+  const page = shell('connections', `
+    <div class="page-head"><div class="eyebrow">${t('tierII')}</div><h1>${t('connTitle')}</h1><p>${t('connIntro')}</p><div class="rule">${I.star4()}</div></div>
+    <div class="rel-tabs">${tabBtn('family', I.markFamily())}${tabBtn('friend', I.markFriend())}${tabBtn('lover', I.markLover(), `<span class="badge">${t('upcoming')}</span>`)}</div>
+    ${body}`, 'plain');
+  $$('[data-go]', page).forEach(b => b.addEventListener('click', () => { const el = document.getElementById('c-' + b.dataset.go); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.animate([{ boxShadow: '0 0 0 1px #d8bf94, 0 0 40px rgba(216,191,148,.5)' }, { boxShadow: 'none' }], { duration: 1800 }); }));
+  for (const th of $$('.thumbs', page)) {
+    for (const path of JSON.parse(th.dataset.charts).slice(0, 4)) {
+      const url = await signedUrl('charts', path); if (!url) continue;
+      const img = document.createElement('img'); img.src = url; img.alt = ''; img.addEventListener('click', () => lightbox(url)); th.appendChild(img);
+    }
+  }
+}
+
+function renderObservatory() {
+  shell('observatory', `
+    <div class="page-head"><div class="eyebrow">${t('tierIII')}</div><h1>${t('obsTitle')}</h1><p>${t('obsIntro')}</p><div class="rule">${I.star4()}</div></div>
+    <div class="obs">
+      <article class="card obs-card"><span class="orbit"></span><span class="orbit b"></span>${I.markWeekly('big')}<div class="eyebrow">${t('upcoming')}</div><h3>${t('weekly')}</h3><p>${t('weeklyDesc')}</p></article>
+      <article class="card obs-card"><span class="orbit"></span><span class="orbit b"></span>${I.markCurio('big')}<div class="eyebrow">${t('upcoming')}</div><h3>${t('curiosities')}</h3><p>${t('curiositiesDesc')}</p>
+        <div class="curio-list"><div>${t('spiritAnimal')} <span class="badge">${t('upcoming')}</span></div></div></article>
+    </div>`, 'plain');
+}
+
+// ---------------- router ----------------
+export async function route() {
+  if (!state.session) return renderLogin();
+  const parts = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
+  const [view, a] = parts;
+  if (view !== 'read') closeReader();
+  try {
+    switch (view) {
+      case 'home': return renderHome();
+      case 'archive': { const page = shell('archive', '', 'plain'); return renderArchive(page, a); }
+      case 'read': return openReader(a);
+      case 'connections': return renderConnections(a);
+      case 'observatory': return renderObservatory();
+      case 'profile': return renderProfile(a || state.me.id);
+      case 'settings': return renderSettings();
+      case 'admin': if (!isAdmin()) { location.hash = '#/home'; return; } { const page = shell('admin', '', 'plain'); return renderAdmin(page, a); }
+      default: location.hash = '#/home';
+    }
+  } catch (e) { fail(e); }
+}
+addEventListener('hashchange', route);
+
+sb.auth.onAuthStateChange((evt) => { if (evt === 'SIGNED_OUT' && state.session) { state.session = null; renderLogin(); } });
+
+// boot
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (data.session) await afterSignIn(false); else renderLogin();
+})();

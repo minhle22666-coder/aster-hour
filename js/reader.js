@@ -1,0 +1,186 @@
+// Reader: opens a report's HTML book inside the site, adds passage bookmarks and a plain-text copy.
+import { sb } from './sb.js';
+import { t, getLang } from './i18n.js';
+import * as I from './icons.js';
+import { esc, toast, fail } from './ui.js';
+import { state, person, nameOf } from './app.js';
+
+let root = null, current = null, bookmarks = [], iframe = null, floatBtn = null;
+
+export function closeReader() { if (root) { root.remove(); root = null; current = null; } }
+
+const BLOCKS = 'p,li,blockquote,h1,h2,h3,h4,h5,h6,figcaption,dd,dt,td,th,pre,summary';
+const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+
+export async function openReader(id) {
+  if (!id) { location.hash = '#/archive'; return; }
+  let { data: r, error } = await sb.from('reports').select('*').eq('id', id).maybeSingle();
+  if (error || !r) { fail(error || new Error('not found')); location.hash = '#/home'; return; }
+  // prefer the version in the current language when the same book exists in both
+  if (r.lang !== getLang()) {
+    let q = sb.from('reports').select('id').eq('kind', r.kind).eq('owner_id', r.owner_id).eq('lang', getLang());
+    q = r.partner_id ? q.eq('partner_id', r.partner_id) : q.is('partner_id', null);
+    const { data: alt } = await q.limit(1);
+    if (alt && alt[0]) { location.replace('#/read/' + alt[0].id); return; }
+    toast(r.lang === 'vi' ? t('otherLangOnly') : t('otherLangOnlyEn'));
+  }
+  closeReader(); current = r;
+  const title = r.title || (r.kind === 'archive' ? `${t('archiveOf')} ${nameOf(person(r.owner_id))}` : `${nameOf(person(r.owner_id))} & ${nameOf(person(r.partner_id))}`);
+  root = document.createElement('div'); root.className = 'reader';
+  root.innerHTML = `
+    <div class="reader-bar">
+      <button class="btn btn-sm" id="rBack">${I.icon.back} <span>${t('back')}</span></button>
+      <div class="title">${esc(title)}</div>
+      <div class="tools">
+        <button class="btn btn-icon" id="rPlain" title="${t('downloadPlain')}" aria-label="${t('downloadPlain')}">${I.icon.download}</button>
+        <button class="btn btn-icon ribbon-btn" id="rBm" title="${t('bookmarks')}" aria-label="${t('bookmarks')}">${I.icon.ribbon}<span class="count" hidden>0</span></button>
+      </div>
+    </div>
+    <div class="reader-body"><div class="loading">${t('readerLoading')}</div><iframe title="${esc(title)}"></iframe>
+      <div class="page-turn"><div class="leaf"></div></div></div>`;
+  document.body.appendChild(root);
+  setTimeout(() => root?.querySelector('.page-turn')?.remove(), 1300);
+  root.querySelector('#rBack').addEventListener('click', () => { if (history.length > 1) history.back(); else location.hash = r.kind === 'archive' ? '#/archive' : '#/connections'; });
+  root.querySelector('#rBm').addEventListener('click', toggleBookmarks);
+  root.querySelector('#rPlain').addEventListener('click', () => downloadPlain(title));
+
+  iframe = root.querySelector('iframe');
+  try {
+    const { data: blob, error: e2 } = await sb.storage.from('reports').download(r.storage_path);
+    if (e2) throw e2;
+    const html = await blob.text();
+    iframe.addEventListener('load', onFrameLoad, { once: true });
+    iframe.srcdoc = html;
+  } catch (e) { fail(e); root.querySelector('.loading').textContent = t('error'); }
+  await loadBookmarks();
+}
+
+async function loadBookmarks() {
+  const { data } = await sb.from('bookmarks').select('id,quote,created_at').eq('report_id', current.id).eq('user_id', state.me.id).order('created_at');
+  bookmarks = data || [];
+  const c = root?.querySelector('.count'); if (c) { c.hidden = !bookmarks.length; c.textContent = bookmarks.length; }
+  root?.querySelector('#rBm') && (root.querySelector('#rBm').firstElementChild.outerHTML = bookmarks.length ? I.icon.ribbonFill : I.icon.ribbon);
+}
+
+function onFrameLoad() {
+  const doc = iframe.contentDocument; if (!doc) return;
+  iframe.classList.add('ready'); root.querySelector('.loading')?.remove();
+  const st = doc.createElement('style');
+  st.textContent = `.ah-marked{box-shadow:inset 3px 0 0 #c9a46c !important;background-image:linear-gradient(90deg,rgba(216,191,148,.16),rgba(216,191,148,0) 70%) !important}
+  .ah-flash{animation:ahflash 2.6s ease-out !important}
+  @keyframes ahflash{0%{background-color:rgba(216,191,148,.6);box-shadow:0 0 0 6px rgba(216,191,148,.35)}100%{background-color:transparent;box-shadow:inset 3px 0 0 #c9a46c}}`;
+  doc.head?.appendChild(st);
+  // plain reports with no background of their own get a parchment page instead of the dark frame
+  const bg = doc.defaultView.getComputedStyle(doc.body).backgroundColor, hbg = doc.defaultView.getComputedStyle(doc.documentElement).backgroundColor;
+  if (/rgba\(0, 0, 0, 0\)|transparent/.test(bg) && /rgba\(0, 0, 0, 0\)|transparent/.test(hbg)) { doc.documentElement.style.background = '#f3ead8'; doc.body.style.color = doc.body.style.color || '#2e2318'; }
+  paintMarks();
+  const onSelect = () => setTimeout(() => showFloat(doc), 10);
+  doc.addEventListener('mouseup', onSelect);
+  doc.addEventListener('touchend', onSelect);
+  doc.addEventListener('scroll', hideFloat, true);
+  doc.addEventListener('mousedown', (e) => { if (!e.target.closest?.('.ah-float')) hideFloat(); });
+}
+
+function blockOf(node) {
+  let el = node.nodeType === 3 ? node.parentElement : node;
+  const b = el?.closest(BLOCKS);
+  if (b) return b;
+  while (el && el.parentElement && getComputedStyle(el).display.startsWith('inline')) el = el.parentElement;
+  return el;
+}
+
+function findBlock(doc, quote) {
+  const q = norm(quote).slice(0, 160);
+  for (const el of doc.querySelectorAll(BLOCKS)) if (norm(el.innerText || el.textContent).startsWith(q)) return el;
+  for (const el of doc.querySelectorAll(BLOCKS)) if (norm(el.textContent).includes(q.slice(0, 60))) return el;
+  return null;
+}
+
+function paintMarks() {
+  const doc = iframe?.contentDocument; if (!doc) return;
+  doc.querySelectorAll('.ah-marked').forEach(e => e.classList.remove('ah-marked'));
+  bookmarks.forEach(b => findBlock(doc, b.quote)?.classList.add('ah-marked'));
+}
+
+function showFloat(doc) {
+  const sel = doc.getSelection();
+  if (!sel || sel.isCollapsed || norm(sel.toString()).length < 3) return hideFloat();
+  const range = sel.getRangeAt(0); const rect = range.getBoundingClientRect(); const fr = iframe.getBoundingClientRect();
+  const block = blockOf(range.startContainer); if (!block) return;
+  hideFloat();
+  floatBtn = document.createElement('button');
+  floatBtn.className = 'btn btn-sm btn-gold'; floatBtn.style.cssText = `position:fixed;z-index:50;left:${Math.max(10, fr.left + rect.left + rect.width / 2 - 90)}px;top:${Math.max(70, fr.top + rect.top - 48)}px;box-shadow:0 10px 30px rgba(0,0,0,.5)`;
+  floatBtn.innerHTML = `${I.icon.ribbon} ${t('markPassage')}`;
+  floatBtn.addEventListener('mousedown', (e) => e.preventDefault());
+  floatBtn.addEventListener('click', async () => {
+    const quote = norm(block.innerText || block.textContent).slice(0, 2000);
+    hideFloat(); sel.removeAllRanges();
+    if (bookmarks.some(b => norm(b.quote) === quote)) return toast(t('marked'));
+    const { error } = await sb.from('bookmarks').insert({ report_id: current.id, quote });
+    if (error) return fail(error);
+    block.classList.add('ah-marked'); toast(t('marked')); await loadBookmarks();
+    if (root.querySelector('.bm-pop')) renderPop();
+  });
+  document.body.appendChild(floatBtn);
+}
+function hideFloat() { floatBtn?.remove(); floatBtn = null; }
+
+function toggleBookmarks() {
+  const ex = root.querySelector('.bm-pop'); if (ex) return ex.remove();
+  renderPop();
+}
+function renderPop() {
+  root.querySelector('.bm-pop')?.remove();
+  const pop = document.createElement('div'); pop.className = 'card bm-pop';
+  pop.innerHTML = `<header>${I.icon.ribbonFill}<h3>${t('bookmarks')}</h3><button class="btn btn-icon" style="width:32px;height:32px" aria-label="${t('close')}">${I.icon.close}</button></header>
+    <div class="list">${bookmarks.length ? bookmarks.map(b => `<div class="bm-item" data-id="${b.id}"><div class="q">${esc(b.quote)}</div><button class="x" title="${t('unmark')}" aria-label="${t('unmark')}">${I.icon.trash}</button></div>`).join('') : `<div class="bm-empty">${t('noBookmarks')}</div>`}</div>`;
+  root.appendChild(pop);
+  pop.querySelector('header button').addEventListener('click', () => pop.remove());
+  pop.querySelectorAll('.bm-item').forEach(it => {
+    const b = bookmarks.find(x => x.id === it.dataset.id);
+    it.addEventListener('click', (e) => {
+      if (e.target.closest('.x')) return;
+      goTo(b.quote);
+    });
+    it.querySelector('.x').addEventListener('click', async () => {
+      await sb.from('bookmarks').delete().eq('id', b.id);
+      await loadBookmarks(); paintMarks(); renderPop();
+    });
+  });
+}
+
+function goTo(quote) {
+  const doc = iframe.contentDocument; const el = doc && findBlock(doc, quote);
+  if (!el) return;
+  // let a paged book bring the right spread forward first (hook for the HTML books)
+  const ev = new CustomEvent('aster:goto', { detail: { element: el, text: quote }, bubbles: true });
+  el.dispatchEvent(ev);
+  iframe.contentWindow.postMessage({ type: 'aster:goto', text: quote.slice(0, 200) }, '*');
+  setTimeout(() => {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('ah-flash'); void el.offsetWidth; el.classList.add('ah-flash');
+    setTimeout(() => el.classList.remove('ah-flash'), 2700);
+  }, 250);
+}
+
+function downloadPlain(title) {
+  const doc = iframe?.contentDocument; if (!doc) return;
+  const out = [];
+  const walk = (el) => {
+    for (const n of el.children) {
+      const tag = n.tagName.toLowerCase();
+      if (['script', 'style', 'noscript', 'svg', 'button', 'canvas'].includes(tag)) continue;
+      const cs = doc.defaultView.getComputedStyle(n);
+      if (/^h[1-6]$/.test(tag)) { const lvl = +tag[1]; const txt = norm(n.textContent); if (txt) out.push('', '#'.repeat(lvl) + ' ' + txt, ''); continue; }
+      if (tag === 'li') { const txt = norm(n.textContent); if (txt) out.push('  • ' + txt); continue; }
+      if (['p', 'blockquote', 'figcaption', 'dd', 'dt'].includes(tag)) { const txt = norm(n.textContent); if (txt) out.push((tag === 'blockquote' ? '> ' : '') + txt, ''); continue; }
+      if (n.children.length) walk(n); else { const txt = norm(n.textContent); if (txt && cs.display !== 'inline') out.push(txt, ''); }
+    }
+  };
+  walk(doc.body);
+  const text = `${title}\n${'='.repeat(Math.min(60, title.length))}\nAster & Hour — ${new Date().toLocaleDateString()}\n\n` + out.join('\n').replace(/\n{3,}/g, '\n\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  a.download = (title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\- ]+/g, '').trim() || 'Aster Hour report') + '.txt';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
