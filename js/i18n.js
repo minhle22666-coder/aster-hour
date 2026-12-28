@@ -111,7 +111,7 @@ export const STR = {
     viewer: 'Viewer', target: 'May view', grant: 'Grant',
     birthDate: 'Birth date', birthTime: 'Birth time', birthPlace: 'Birth place',
     uploadTuvi: 'Zi Wei Dou Shu chart image', uploadNatal: 'Natal + transits + progressions image',
-    saved: 'Saved.', deleted: 'Deleted.', created: 'Account created.', error: 'Something went wrong',
+    saved: 'Saved.', replacedOld: 'Uploaded — the earlier version was replaced.', deleted: 'Deleted.', created: 'Account created.', error: 'Something went wrong',
     admin: 'Admin', member: 'Member', role: 'Role',
     preview: 'Preview',
   },
@@ -221,7 +221,7 @@ export const STR = {
     viewer: 'Người xem', target: 'Được xem', grant: 'Cấp quyền',
     birthDate: 'Ngày sinh', birthTime: 'Giờ sinh', birthPlace: 'Nơi sinh',
     uploadTuvi: 'Ảnh lá số Tử Vi', uploadNatal: 'Ảnh Natal + transits + progressions',
-    saved: 'Đã lưu.', deleted: 'Đã xoá.', created: 'Đã tạo tài khoản.', error: 'Có lỗi xảy ra',
+    saved: 'Đã lưu.', replacedOld: 'Đã tải lên — bản cũ đã được thay thế.', deleted: 'Đã xoá.', created: 'Đã tạo tài khoản.', error: 'Có lỗi xảy ra',
     admin: 'Admin', member: 'Thành viên', role: 'Vai trò',
     preview: 'Xem thử',
   }

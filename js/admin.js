@@ -133,10 +133,30 @@ async function reports(body) {
     if (conn && (!f.partner.value || f.partner.value === f.owner.value)) return toast(t('partner') + '?', true);
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     try {
-      const { data: row, error } = await sb.from('reports').insert({ kind: f.kind.value, owner_id: f.owner.value, partner_id: conn ? f.partner.value : null, relation: conn ? f.relation.value : null, title: f.title.value.trim() || file.name.replace(/\.html?$/i, ''), lang: f.lang.value, status: f.status.value }).select().single();
-      if (error) throw error;
-      await uploadHtml(row.id, file);
-      toast(t('saved')); renderAdmin(page, 'reports');
+      const fields = { kind: f.kind.value, owner_id: f.owner.value, partner_id: conn ? f.partner.value : null, relation: conn ? f.relation.value : null, title: f.title.value.trim() || file.name.replace(/\.html?$/i, ''), lang: f.lang.value, status: f.status.value };
+      // a new upload replaces the earlier book for the same person (and partner):
+      // same language always; every language when the new file is bilingual
+      const bilingual = await isBilingual(file);
+      let q = sb.from('reports').select('*').eq('kind', fields.kind).eq('owner_id', fields.owner_id);
+      q = fields.partner_id ? q.eq('partner_id', fields.partner_id) : q.is('partner_id', null);
+      if (!bilingual) q = q.eq('lang', fields.lang);
+      const { data: olds, error: e0 } = await q.order('updated_at', { ascending: false });
+      if (e0) throw e0;
+      let row;
+      if (olds && olds.length) {
+        const keep = olds.find(o => o.lang === fields.lang) || olds[0];
+        const { data, error } = await sb.from('reports').update({ ...fields, chart_paths: keep.chart_paths }).eq('id', keep.id).select().single();
+        if (error) throw error; row = data;
+        await uploadHtml(row.id, file, keep.storage_path);
+        for (const o of olds) if (o.id !== keep.id) await removeReport(o);
+        toast(t('replacedOld'));
+      } else {
+        const { data, error } = await sb.from('reports').insert(fields).select().single();
+        if (error) throw error; row = data;
+        await uploadHtml(row.id, file);
+        toast(t('saved'));
+      }
+      renderAdmin(page, 'reports');
     } catch (err) { fail(err); btn.disabled = false; }
   });
 
@@ -145,7 +165,7 @@ async function reports(body) {
   $$('[data-act]', body).forEach(b => {
     const r = list.find(x => x.id === b.closest('tr')?.dataset.id); if (!r) return;
     const act = b.dataset.act;
-    if (act === 'replace') b.addEventListener('change', async () => { try { await uploadHtml(r.id, b.files[0]); toast(t('saved')); renderAdmin(page, 'reports'); } catch (e) { fail(e); } });
+    if (act === 'replace') b.addEventListener('change', async () => { try { await uploadHtml(r.id, b.files[0], r.storage_path); toast(t('replacedOld')); renderAdmin(page, 'reports'); } catch (e) { fail(e); } });
     if (act === 'charts') b.addEventListener('change', async () => {
       try {
         const paths = [...(r.chart_paths || [])];
@@ -157,20 +177,32 @@ async function reports(body) {
     if (act === 'status') b.addEventListener('click', async () => { const { error } = await sb.from('reports').update({ status: r.status === 'published' ? 'draft' : 'published' }).eq('id', r.id); if (error) return fail(error); renderAdmin(page, 'reports'); });
     if (act === 'del') b.addEventListener('click', async () => {
       const d = await modal(t('del'), `<p>${t('confirmDeleteReport')}</p>`, { okText: t('del'), danger: true }); if (!d) return;
-      if (r.storage_path) await sb.storage.from('reports').remove([r.storage_path]);
-      if (r.chart_paths?.length) await sb.storage.from('charts').remove(r.chart_paths);
-      const { error } = await sb.from('reports').delete().eq('id', r.id); if (error) return fail(error);
+      try { await removeReport(r); } catch (e) { return fail(e); }
       toast(t('deleted')); renderAdmin(page, 'reports');
     });
   });
 }
 const safe = (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.\-]+/g, '_').slice(-80);
-async function uploadHtml(id, file) {
-  const path = `${id}.html`;
-  const { error } = await sb.storage.from('reports').upload(path, file, { upsert: true, contentType: 'text/html;charset=utf-8', cacheControl: '0' });
+// every upload gets a fresh file name, so no cache can serve the old book; the old file is then removed
+async function uploadHtml(id, file, oldPath) {
+  const path = `${id}-${Date.now()}.html`;
+  const { error } = await sb.storage.from('reports').upload(path, file, { contentType: 'text/html;charset=utf-8', cacheControl: '0' });
   if (error) throw error;
   const { error: e2 } = await sb.from('reports').update({ storage_path: path, updated_at: new Date().toISOString() }).eq('id', id);
-  if (e2) throw e2;
+  if (e2) { await sb.storage.from('reports').remove([path]); throw e2; }
+  if (oldPath && oldPath !== path) await sb.storage.from('reports').remove([oldPath]);
+}
+async function removeReport(r) {
+  if (r.storage_path) await sb.storage.from('reports').remove([r.storage_path]);
+  if (r.chart_paths?.length) await sb.storage.from('charts').remove(r.chart_paths);
+  await sb.from('bookmarks').delete().eq('report_id', r.id);
+  const { error } = await sb.from('reports').delete().eq('id', r.id); if (error) throw error;
+}
+async function isBilingual(file) {
+  const head = await file.slice(0, 4000).text().catch(() => '');
+  if (/data-aster-bm=["']native["']/.test(head)) return true;
+  const txt = await file.text().catch(() => '');
+  return /class=["'][^"']*\blang\b/.test(txt) && /data-l=["']en["']|class=["']en["']/.test(txt) && /data-l=["']vi["']|class=["']vi["']/.test(txt);
 }
 
 // ---------------- relationships ----------------
