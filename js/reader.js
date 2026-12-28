@@ -55,7 +55,7 @@ export async function openReader(id) {
     }
     sessionStorage.removeItem('ah_start');
     // the postcard lands beside the letter's lower corner, not underneath it
-    html = html.replace('</head>', '<style>@media (min-width:900px){.lwrap .postcard{right:-230px;bottom:20px}}</style></head>');
+    html = html.replace('</head>', '<style>@media (min-width:900px){.lwrap .postcard{right:-230px;bottom:125px}}</style></head>');
     iframe.addEventListener('load', onFrameLoad, { once: true });
     iframe.srcdoc = html;
   } catch (e) { fail(e); root.querySelector('.loading').textContent = t('error'); }
