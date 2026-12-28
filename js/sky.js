@@ -3,11 +3,13 @@
 let cvs, ctx, W = 0, H = 0, DPR = 1, stars = [], scene = 'photo', raf = 0;
 const t0 = performance.now();
 // where the bright star sits in home.webp (1672 x 941)
-const PHOTO = { w: 1672, h: 941, star: [1105, 275] };
+const PHOTO = { w: 1672, h: 941, star: [1105, 277] };
 
 export function initSky(canvas) {
   cvs = canvas; ctx = cvs.getContext('2d');
   addEventListener('resize', resize, { passive: true });
+  // once the reader scrolls into content, the photograph's glint steps back so it never sits on text
+  addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 160), { passive: true });
   resize();
   const loop = (now) => { draw(now); raf = requestAnimationFrame(loop); };
   raf = requestAnimationFrame(loop);
@@ -18,7 +20,7 @@ export function initSky(canvas) {
 export function setScene(name) {
   scene = (name === 'login' || name === 'home' || name === 'photo') ? 'photo' : 'plain';
   document.body.dataset.scene = scene;
-  placeGlints();
+  requestAnimationFrame(placeGlints);
 }
 export function setMoonAnchor() { /* the photograph now carries the moon */ }
 
@@ -34,15 +36,18 @@ function resize() {
 
 // The photograph is drawn with background-size: cover; mirror that maths (see #bg in styles.css)
 function photoPoint(px, py) {
-  const s = Math.max(W / PHOTO.w, H / PHOTO.h);
-  const fx = W < 760 ? 0.72 : 1;
-  const offX = (W - PHOTO.w * s) * fx;
+  // #bg is position:fixed, so it is as wide as the viewport *without* the scrollbar
+  const BW = document.documentElement.clientWidth || W, BH = document.documentElement.clientHeight || H;
+  const s = Math.max(BW / PHOTO.w, BH / PHOTO.h);
+  const fx = BW < 760 ? 0.72 : 1;
+  const offX = (BW - PHOTO.w * s) * fx;
   return [offX + px * s, py * s, s];
 }
 function placeGlints() {
   const g = document.getElementById('glint'); if (!g) return;
   const [x, y, s] = photoPoint(...PHOTO.star);
-  g.style.left = x + 'px'; g.style.top = y + 'px'; g.style.width = Math.max(110, 190 * s) + 'px';
+  const w = Math.max(110, 190 * s), h = w * 620 / 700;
+  g.style.width = w + 'px'; g.style.left = (x - w / 2) + 'px'; g.style.top = (y - h / 2) + 'px';
 }
 
 function draw(now) {

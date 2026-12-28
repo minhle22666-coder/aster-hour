@@ -31,29 +31,30 @@ function renderLogin(errMsg = '') {
   setScene('login'); closeReader();
   const remember = localStorage.getItem('ah_remember') !== '0';
   app.innerHTML = `
-  <div class="login-top"><div class="brand">${I.logo()}<span>Aster &amp; Hour</span></div>${langSwitch()}</div>
+  <div class="login-top"><div class="brand">${I.logo()}<span class="wordmark">Aster &amp; Hour</span></div>${langSwitch()}</div>
   <main class="login">
     <section class="hero fade-in">
-      <div class="pill">${I.icon.spark} ${t('privateArchive')}</div>
       <h1>Aster <span class="amp">&amp;</span><br>Hour</h1>
-      <div class="tag">${t('tagline1')}<br><em>${t('tagline2')}</em></div>
+      ${slogan()}
       <p>${t('heroBlurb')}</p>
       <div class="sys-row"><span>${I.sigilAstro()} ${t('sysAstro')}</span><span>${I.sigilNum()} ${t('sysNum')}</span><span>${I.sigilTuvi()} ${t('sysTuvi')}</span></div>
     </section>
     <section class="glass login-card fade-in" style="animation-delay:.15s">
-      <span class="card-light" aria-hidden="true"></span><img class="card-flare" src="/assets/glint.webp" alt="" aria-hidden="true"><span class="card-dots" aria-hidden="true"></span>
-      <div class="head">${I.logo('head-logo')}<h2>${t('welcomeBack')}</h2><div class="sub">${t('stepIn')}</div></div>
+      <span class="corner-fire" aria-hidden="true"></span><span class="card-light" aria-hidden="true"></span><span class="card-dots" aria-hidden="true"></span>
+      <div class="head"><h2>${t('welcomeBack')}</h2><div class="sub">${t('stepIn')}</div></div>
       <form id="loginForm" autocomplete="on" novalidate>
         <div class="field">${I.icon.user}<input id="u" name="username" autocomplete="username" placeholder="${t('username')}" aria-label="${t('username')}" required></div>
         <div class="field">${I.icon.lock}<input id="p" name="password" type="password" autocomplete="current-password" placeholder="${t('password')}" aria-label="${t('password')}" required>
           <button type="button" class="eye" aria-label="show password">${I.icon.eyeOff}</button></div>
         <label class="check"><input type="checkbox" id="rem" ${remember ? 'checked' : ''}> ${t('remember')}</label>
-        <div class="or"><span>${t('optional')}</span></div>
-        <div class="field">${I.icon.mail}<input id="em" name="email" type="email" autocomplete="email" placeholder="${t('emailOpt')}" aria-label="${t('emailOpt')}"></div>
-        <p class="why">${t('emailWhy')}</p>
         <div class="err" role="alert">${esc(errMsg)}</div>
-        <button class="btn btn-gold btn-enter" type="submit" id="go"><span>${t('login')}</span><span class="go-ico">${I.icon.arrow}</span></button>
+        <button class="btn btn-lux btn-enter" type="submit" id="go"><span>${t('login')}</span><span class="go-ico">${I.icon.arrow}</span></button>
       </form>
+      <details class="email-opt">
+        <summary>${I.icon.mail}<span>${t('addEmail')}</span><em>${t('optional')}</em></summary>
+        <div class="field">${I.icon.mail}<input id="em" name="contact" type="email" autocomplete="off" inputmode="email" placeholder="name@example.com" aria-label="${t('emailOpt')}"></div>
+        <p class="why">${t('emailWhy')}</p>
+      </details>
       <div class="hint">${t('loginHint')}</div>
     </section>
   </main>`;
@@ -105,8 +106,10 @@ async function afterSignIn(fresh) {
   heartbeat = setInterval(() => rpc('touch').catch(() => {}), 60000);
   if (fresh) {
     app.innerHTML = '';
-    await playIntro(getLang());
-    location.hash = '#/home';
+    history.replaceState(null, '', '#/home');
+    // the home page is drawn underneath while the film dissolves, so there is no jolt at the end
+    await playIntro(getLang(), { onReveal: route });
+    return;
   }
   route();
 }
@@ -166,6 +169,9 @@ function shell(active, inner, scene = 'home') {
 }
 
 // ---------------- views ----------------
+function slogan(tag = 'div') {
+  return `<${tag} class="slogan"><span class="s1">${t('tagline1')}</span><span class="s-orbit" aria-hidden="true"><i></i>${I.icon.spark}<i></i></span><span class="s2">${t('tagline2')}</span></${tag}>`;
+}
 function systemsHtml(p) {
   const s = p.summary || {}; const a = s.astrology || {}, n = s.numerology || {}, v = s.tuvi || {};
   const row = (label, val) => `<dt>${label}</dt><dd class="${val ? '' : 'nil'}">${val ? esc(val) : t('notYet')}</dd>`;
@@ -180,71 +186,50 @@ function systemsHtml(p) {
 }
 
 async function renderHome() {
-  const me = state.me; const first = nameOf(me).split(' ').slice(-1)[0];
+  const me = state.me;
   const li = (txt) => `<li>${I.icon.spark}<span>${txt}</span></li>`;
+  const card = (key, href, art, emblem, tier, title, desc, items, cta, status) => `
+    <a class="glass feature f-${key}" href="${href}">
+      <div class="f-art"><img src="/assets/${art}" alt=""><span class="f-sink"></span><span class="f-emblem">${emblem}</span></div>
+      <div class="f-body"><div class="f-top"><span class="tier-lbl">${tier}</span>${status}</div>
+        <h3>${title}</h3><p>${desc}</p>
+        <ul class="f-list">${items.map(li).join('')}</ul>
+        <span class="f-cta"><span>${cta}</span>${I.icon.arrow}</span></div>
+      <span class="spot"></span></a>`;
   const page = shell('home', `
     <section class="home-hero">
-      <div class="pill">${I.logo('pill-logo')} ${t('greet')} ${esc(getLang() === 'vi' ? first : nameOf(me))}</div>
-      <h1>${t('tagline1')}<br><em>${t('tagline2')}</em></h1>
+      <div class="greeting">
+        <span class="g-ring"><span>${esc(initials(nameOf(me)))}</span></span>
+        <div><small>${t('welcomeName')}</small><strong>${esc(nameOf(me))}</strong></div>
+      </div>
+      ${slogan('h1')}
       <p class="lead">${t('homeLead')}</p>
       <div class="cta-row">
-        <a class="btn btn-gold btn-lg" href="#/archive">${I.icon.book}<span>${t('ctaMyBook')}</span></a>
-        <a class="btn btn-glass btn-lg" href="#/profile/${me.id}">${I.icon.user}<span>${t('ctaPassport')}</span></a>
-      </div>
-      <div class="status-strip glass">
-        <div class="st" data-st="book">${I.icon.book}<div><small>${t('stBook')}</small><b>…</b></div></div>
-        <div class="st" data-st="conn">${I.icon.link}<div><small>${t('stConn')}</small><b>…</b></div></div>
-        <div class="st" data-st="marks">${I.icon.ribbon}<div><small>${t('stMarks')}</small><b>…</b></div></div>
+        <a class="btn btn-lux btn-lg" href="#/archive">${I.icon.book}<span>${t('ctaMyBook')}</span></a>
+        <a class="btn btn-quiet btn-lg" href="#/profile/${me.id}">${I.icon.user}<span>${t('ctaPassport')}</span></a>
       </div>
       <a class="scroll-cue" href="#tiers" data-scroll>${t('scroll')} ${I.icon.down}</a>
     </section>
     <section class="features" id="tiers">
       <header class="sec-head"><div class="eyebrow">Aster &amp; Hour</div><h2>${t('whereStart')}</h2><p>${t('whereSub')}</p></header>
       <div class="feature-grid">
-        <a class="glass feature f-archive" href="#/archive">
-          <div class="f-art"><img class="zod" src="/assets/zodiac.webp" alt=""><span class="f-halo"></span><span class="f-emblem">${I.emblemArchive()}</span></div>
-          <div class="f-body"><div class="f-top"><span class="tier-lbl">${t('tierI')}</span><span class="status s-writing" data-fs="book">${t('sWriting')}</span></div>
-            <h3>The Archive</h3><p>${t('archiveDesc')}</p>
-            <ul class="f-list">${li(t('fA1'))}${li(t('fA2'))}${li(t('fA3'))}</ul>
-            <span class="f-cta primary"><span>${t('ctaOpenBook')}</span>${I.icon.arrow}</span></div>
-          <span class="spot"></span></a>
-        <a class="glass feature f-conn" href="#/connections">
-          <div class="f-art"><img class="ecl" src="/assets/eclipse.webp" alt=""><span class="f-halo"></span><span class="f-emblem">${I.emblemConnections()}</span></div>
-          <div class="f-body"><div class="f-top"><span class="tier-lbl">${t('tierII')}</span><span class="status s-writing" data-fs="conn">${t('sPreparing')}</span></div>
-            <h3>The Connections</h3><p>${t('connectionsDesc')}</p>
-            <ul class="f-list">${li(t('fC1'))}${li(t('fC2'))}${li(t('fC3'))}</ul>
-            <span class="f-cta"><span>${t('ctaSeeConn')}</span>${I.icon.arrow}</span></div>
-          <span class="spot"></span></a>
-        <a class="glass feature f-obs soon" href="#/observatory">
-          <div class="f-art"><img class="cst" src="/assets/constellation.webp" alt=""><img class="gl" src="/assets/glint-diag.webp" alt=""><span class="f-emblem">${I.emblemObservatory()}</span></div>
-          <div class="f-body"><div class="f-top"><span class="tier-lbl">${t('tierIII')}</span><span class="status s-soon">${t('sSoon')}</span></div>
-            <h3>The Observatory</h3><p>${t('observatoryDesc')}</p>
-            <ul class="f-list">${li(t('fO1'))}${li(t('fO2'))}${li(t('fO3'))}</ul>
-            <span class="f-cta"><span>${t('ctaPreview')}</span>${I.icon.arrow}</span></div>
-          <span class="spot"></span></a>
+        ${card('archive', '#/archive', 'art-archive.webp', I.emblemArchive(), t('tierI'), 'The Archive', t('archiveDesc'), [t('fA1'), t('fA2'), t('fA3')], t('ctaOpenBook'), `<span class="status s-writing" data-fs="book">${t('sWriting')}</span>`)}
+        ${card('conn', '#/connections', 'art-connections.webp', I.emblemConnections(), t('tierII'), 'The Connections', t('connectionsDesc'), [t('fC1'), t('fC2'), t('fC3')], t('ctaSeeConn'), `<span class="status s-writing" data-fs="conn">${t('sPreparing')}</span>`)}
+        ${card('obs soon', '#/observatory', 'art-observatory.webp', I.emblemObservatory(), t('tierIII'), 'The Observatory', t('observatoryDesc'), [t('fO1'), t('fO2'), t('fO3')], t('ctaPreview'), `<span class="status s-soon">${t('sSoon')}</span>`)}
       </div>
     </section>
     <section class="passport">
       <header class="sec-head left"><div class="eyebrow">${t('journey')}</div><h2>${esc(nameOf(me))}</h2><p>${t('passportSub')} <a href="#/profile/${me.id}" class="gold">${t('viewProfile')} ${I.icon.arrow}</a></p></header>
       ${systemsHtml(me)}
     </section>`, 'home');
-  // cursor-following light on cards
   $$('.feature', page).forEach(c => c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }));
   $('[data-scroll]', page)?.addEventListener('click', (e) => { e.preventDefault(); document.getElementById('tiers')?.scrollIntoView({ behavior: 'smooth' }); });
-  // live status
   try {
-    const [{ data: reps }, { count: marks }] = await Promise.all([
-      sb.from('reports').select('id,kind,owner_id,partner_id,status'),
-      sb.from('bookmarks').select('id', { count: 'exact', head: true }).eq('user_id', me.id),
-    ]);
+    const { data: reps } = await sb.from('reports').select('id,kind,owner_id,partner_id,status');
     if (!page.isConnected) return;
     const mine = (reps || []).filter(r => r.status === 'published');
     const book = mine.some(r => r.kind === 'archive' && r.owner_id === me.id);
     const conns = mine.filter(r => r.kind === 'connection' && (r.owner_id === me.id || r.partner_id === me.id)).length;
-    const set = (k, v, on) => { const el = $(`[data-st="${k}"]`, page); if (el) { el.querySelector('b').textContent = v; el.classList.toggle('on', !!on); } };
-    set('book', book ? t('stReady') : t('stWriting'), book);
-    set('conn', conns ? `${conns} ${t('stReportsReady')}` : t('stNone'), conns);
-    set('marks', `${marks || 0} ${t('stPassages')}`, marks);
     const fb = $('[data-fs="book"]', page); if (fb && book) { fb.className = 'status s-ready'; fb.textContent = t('sReady'); }
     const fc = $('[data-fs="conn"]', page); if (fc && conns) { fc.className = 'status s-ready'; fc.textContent = `${conns} report`; }
   } catch (e) { console.warn(e); }
@@ -370,12 +355,20 @@ async function renderConnections(tab) {
 }
 
 function renderObservatory() {
+  const li = (txt) => `<li>${I.icon.spark}<span>${txt}</span></li>`;
   shell('observatory', `
     <div class="page-head"><div class="eyebrow">${t('tierIII')}</div><h1>${t('obsTitle')}</h1><p>${t('obsIntro')}</p><div class="rule">${I.star4()}</div></div>
     <div class="obs">
-      <article class="card obs-card"><span class="orbit"></span><span class="orbit b"></span>${I.markWeekly('big')}<div class="eyebrow">${t('upcoming')}</div><h3>${t('weekly')}</h3><p>${t('weeklyDesc')}</p></article>
-      <article class="card obs-card"><span class="orbit"></span><span class="orbit b"></span>${I.markCurio('big')}<div class="eyebrow">${t('upcoming')}</div><h3>${t('curiosities')}</h3><p>${t('curiositiesDesc')}</p>
-        <div class="curio-list"><div>${t('spiritAnimal')} <span class="badge">${t('upcoming')}</span></div></div></article>
+      <article class="glass feature f-obs obs-item">
+        <div class="f-art"><img src="/assets/art-observatory.webp" alt=""><span class="f-sink"></span><span class="f-emblem f-mark">${I.markWeekly()}</span></div>
+        <div class="f-body"><div class="f-top"><span class="tier-lbl">${t('weekly')}</span><span class="status s-soon">${t('upcoming')}</span></div>
+          <h3>${t('weekly')}</h3><p>${t('weeklyDesc')}</p>
+          <ul class="f-list">${li(t('obsW1'))}${li(t('obsW2'))}</ul></div></article>
+      <article class="glass feature f-curio obs-item">
+        <div class="f-art"><img class="contain" src="/assets/constellation.webp" alt=""><span class="f-sink"></span><span class="f-emblem f-mark">${I.markCurio()}</span></div>
+        <div class="f-body"><div class="f-top"><span class="tier-lbl">${t('curiosities')}</span><span class="status s-soon">${t('upcoming')}</span></div>
+          <h3>${t('curiosities')}</h3><p>${t('curiositiesDesc')}</p>
+          <div class="curio-row">${I.markCurio()}<span>${t('spiritAnimal')}</span><span class="status s-soon">${t('upcoming')}</span></div></div></article>
     </div>`, 'plain');
 }
 
