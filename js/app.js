@@ -66,15 +66,15 @@ function renderLogin(errMsg = '') {
     localStorage.setItem('ah_remember', $('#rem').checked ? '1' : '0');
     try {
       const email = await rpc('login_email', { p_name: u });
-      if (!email) throw new Error('bad');
+      if (!email) throw Object.assign(new Error('name'), { kind: 'badName' });
       const { error } = await sb.auth.signInWithPassword({ email, password: p });
-      if (error) throw error;
+      if (error) throw Object.assign(error, { kind: error.code === 'invalid_credentials' ? 'badPw' : 'badLogin' });
       if (em) await rpc('update_my_settings', { p_email: em, p_lang: getLang() }).catch(() => {});
       else await rpc('update_my_settings', { p_email: null, p_lang: getLang() }).catch(() => {});
       await afterSignIn(true);
     } catch (err) {
       console.warn(err);
-      renderLogin(t('badLogin'));
+      renderLogin(t(err.kind || 'badLogin'));
       $('#u').value = u;
     }
   });
