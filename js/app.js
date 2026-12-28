@@ -16,8 +16,8 @@ initSky(document.getElementById('sky'));
 export function langSwitch() {
   const l = getLang();
   return `<div class="langs" role="group" aria-label="${t('language')}">
-    <button type="button" data-lang="en" class="${l === 'en' ? 'on' : ''}" aria-pressed="${l === 'en'}">${I.flagEN}<span>EN</span></button>
-    <button type="button" data-lang="vi" class="${l === 'vi' ? 'on' : ''}" aria-pressed="${l === 'vi'}">${I.flagVN}<span>VI</span></button></div>`;
+    <button type="button" data-lang="en" class="${l === 'en' ? 'on' : ''}" aria-pressed="${l === 'en'}" aria-label="English" title="English">${I.flagEN}</button>
+    <button type="button" data-lang="vi" class="${l === 'vi' ? 'on' : ''}" aria-pressed="${l === 'vi'}" aria-label="Tiếng Việt" title="Tiếng Việt">${I.flagVN}</button></div>`;
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-lang]');
@@ -182,18 +182,21 @@ function shell(active, inner, scene = 'home') {
 }
 
 // ---------------- views ----------------
+const ZODIAC = { aries: '♈', taurus: '♉', gemini: '♊', cancer: '♋', leo: '♌', virgo: '♍', libra: '♎', scorpio: '♏', sagittarius: '♐', capricorn: '♑', aquarius: '♒', pisces: '♓',
+  'bạch dương': '♈', 'kim ngưu': '♉', 'song tử': '♊', 'cự giải': '♋', 'sư tử': '♌', 'xử nữ': '♍', 'thiên bình': '♎', 'bọ cạp': '♏', 'thiên yết': '♏', 'nhân mã': '♐', 'ma kết': '♑', 'bảo bình': '♒', 'song ngư': '♓' };
+export const zodiacGlyph = (sign) => { const g = ZODIAC[(sign || '').trim().toLowerCase()]; return g ? g + '\uFE0E' : ''; };
 function slogan(tag = 'div') {
-  return `<${tag} class="slogan"><span class="s1">${t('tagline1')}</span><span class="s-orbit" aria-hidden="true"><i></i>${I.icon.spark}<i></i></span><span class="s2">${t('tagline2')}</span></${tag}>`;
+  return `<${tag} class="slogan"><span class="s1">${t('tagline1')}</span><span class="s2">${t('tagline2')}</span></${tag}>`;
 }
 function systemsHtml(p) {
   const s = p.summary || {}; const a = s.astrology || {}, n = s.numerology || {}, v = s.tuvi || {};
   const row = (label, val) => `<dt>${label}</dt><dd class="${val ? '' : 'nil'}">${val ? esc(val) : t('notYet')}</dd>`;
   return `<div class="systems">
     <article class="glass sys sys-astro"><img class="sys-art" src="/assets/zodiac.webp" alt="" aria-hidden="true">${I.sigilAstro('sigil')}<h3>${t('sysAstro')}</h3><div class="s-sub">${t('sysAstroSub')}</div>
-      <dl>${row(t('sun'), a.sun)}${row(t('moon'), a.moon)}${row(t('rising'), a.rising)}</dl></article>
+      <dl>${a.sun ? `<dt>${t('sun')}</dt><dd><span class="zg-inline">${zodiacGlyph(a.sun)}</span> ${esc(a.sun)}</dd>` : row(t('sun'), a.sun)}${row(t('moon'), a.moon)}${row(t('rising'), a.rising)}</dl></article>
     <article class="glass sys sys-num"><img class="sys-art" src="/assets/constellation.webp" alt="" aria-hidden="true">${I.sigilNum('sigil')}<h3>${t('sysNum')}</h3><div class="s-sub">${t('sysNumSub')}</div>
       <dl>${row(t('lifePath'), n.life_path)}${row(t('expression'), n.expression)}${row(t('soulUrge'), n.soul_urge)}</dl></article>
-    <article class="glass sys sys-tuvi"><span class="sys-art">${I.sigilTuvi()}</span>${I.sigilTuvi('sigil')}<h3>${t('sysTuvi')}</h3><div class="s-sub">${t('sysTuviSub')}</div>
+    <article class="glass sys sys-tuvi"><img class="sys-art" src="/assets/ziwei.webp" alt="" aria-hidden="true">${I.sigilTuvi('sigil')}<h3>${t('sysTuvi')}</h3><div class="s-sub">${t('sysTuviSub')}</div>
       <dl>${row(t('tvYear'), v.year)}${row(t('tvElement'), v.element)}${row(t('tvMain'), v.main_stars)}</dl></article>
   </div>`;
 }
@@ -212,7 +215,7 @@ async function renderHome() {
   const page = shell('home', `
     <section class="home-hero">
       <div class="greeting">
-        <span class="g-ring"><span>${esc(initials(nameOf(me)))}</span></span>
+        ${(() => { const sun = me.summary?.astrology?.sun; const g = zodiacGlyph(sun); return `<span class="g-ring" title="${esc(sun || '')}">${g ? `<span class="zg">${g}</span>` : `<span>${esc(initials(nameOf(me)))}</span>`}</span>`; })()}
         <div><small>${t('welcomeName')}</small><strong>${esc(nameOf(me))}</strong></div>
       </div>
       ${slogan('h1')}

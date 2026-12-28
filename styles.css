@@ -846,3 +846,32 @@ h1, h2, h3, .sec-head h2, .page-head h1, .feature h3, .sys h3, .login-card h2, .
 .login-card .card-dots { border-radius: 0 24px 0 0; }
 .login-card h2 { font-size: 40px; }
 .login-top { z-index: 4; }
+
+
+/* ---------- v5 touches ---------- */
+.topbar nav a.on::before { display: none !important; }
+/* slogan: one voice, two sizes, held close together */
+.slogan { gap: 0; }
+.slogan .s1, .slogan .s2 { font-family: var(--display); font-style: italic; font-weight: 300; text-transform: none; letter-spacing: 0;
+  background: linear-gradient(100deg, #b98d55 0%, #ecd2a0 22%, #fff7e8 40%, #e6c590 58%, #b98d55 80%, #ecd2a0 100%); background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 8s linear infinite; filter: drop-shadow(0 0 22px rgba(232,190,120,.2)); }
+.slogan .s1 { font-size: clamp(28px, 2.9vw, 46px); line-height: 1.05; opacity: .92; padding-left: .04em; }
+.slogan .s2 { margin-top: -.06em; }
+.hero .slogan .s1 { font-size: clamp(22px, 2vw, 30px); }
+.s-orbit { display: none !important; }
+/* the person's sun sign in the greeting ring */
+.g-ring .zg { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #1a1f33, #060a16);
+  font-family: var(--sym); font-size: 27px; line-height: 1; }
+.zg { color: #ffd59a !important; text-shadow: 0 0 12px rgba(255,170,90,.75), 0 0 2px rgba(255,236,200,.9); }
+.zg-inline { font-family: var(--sym); color: #ffd59a; text-shadow: 0 0 10px rgba(255,170,90,.6); margin-right: 4px; }
+/* flags only */
+.langs { gap: 2px; padding: 4px; }
+.langs button { padding: 4px; border-radius: 8px; }
+.langs .flag { width: 26px; height: 17px; border-radius: 4px; filter: grayscale(.75) brightness(.65); transition: filter .35s, box-shadow .35s, transform .2s; }
+.langs button:hover .flag { filter: grayscale(.2) brightness(.95); }
+.langs button.on { background: none; box-shadow: none; }
+.langs button.on .flag { filter: none; box-shadow: 0 0 0 1.5px rgba(255,214,160,.9), 0 0 14px rgba(255,150,60,.55); }
+.langs button:active .flag { transform: scale(.92); }
+/* Tử Vi card artwork, moonlit and quiet */
+.sys-tuvi .sys-art { width: 340px; right: -60px; top: -40px; opacity: .13; mix-blend-mode: screen;
+  -webkit-mask: radial-gradient(ellipse at 60% 40%, #000 25%, transparent 72%); mask: radial-gradient(ellipse at 60% 40%, #000 25%, transparent 72%); }
