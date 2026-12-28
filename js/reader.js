@@ -5,6 +5,32 @@ import * as I from './icons.js';
 import { esc, toast, fail } from './ui.js';
 import { state, person, nameOf } from './app.js';
 
+// small fixes laid over every book from the same template
+const BOOK_CSS = `
+@media (min-width:900px){.lwrap .postcard{right:-230px;bottom:125px}}
+.bar .srch{margin:0;width:auto;flex:0 1 400px;height:40px;padding:3px 4px 3px 12px;box-shadow:0 6px 18px #0006}
+.bar .srch[hidden]{display:none!important}
+.bar:has(.srch:not([hidden])) .rt{flex:0 1 auto}.bar .lang{margin-left:auto}
+@media (min-width:768px){.bar .srch{margin-left:6px}}
+@media (max-width:767px){.bar .srch{position:absolute;left:110px;right:10px;top:7px;z-index:9}}
+.edgeT{position:absolute;top:0;bottom:64px;width:30px;z-index:7;cursor:pointer;-webkit-tap-highlight-color:transparent;display:grid;place-items:center;opacity:0;transition:opacity .25s,background .25s}
+.edgeT.l{left:0;background:linear-gradient(90deg,#c9b48c40,transparent)}.edgeT.r{right:14px;background:linear-gradient(270deg,#c9b48c40,transparent)}
+.edgeT svg{width:18px;height:18px;color:#8a6d3f}.edgeT.r svg{transform:scaleX(-1)}
+.edgeT:hover,.edgeT:active{opacity:1}.edgeT.off{display:none}
+@media (max-width:979px){.edgeT{width:20px;opacity:.5}.edgeT.r{right:0}}
+`;
+const BOOK_JS = `(function(){
+  var bar=document.querySelector('.bar'),sr=document.getElementById('srch'),lang=bar&&bar.querySelector('.lang');
+  if(bar&&sr){bar.insertBefore(sr,lang||null);}
+  var bk=document.querySelector('.book'),cp=document.getElementById('cPrev'),cn=document.getElementById('cNext');
+  if(!bk||!cp||!cn)return;
+  function mk(side,btn){var d=document.createElement('div');d.className='edgeT '+side;d.setAttribute('role','button');d.setAttribute('aria-label',btn.getAttribute('aria-label'));
+    d.innerHTML='<svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    d.addEventListener('click',function(e){e.stopPropagation();btn.click();});bk.appendChild(d);return d;}
+  var l=mk('l',cp),r=mk('r',cn);
+  setInterval(function(){l.classList.toggle('off',cp.classList.contains('off'));r.classList.toggle('off',cn.classList.contains('off'));},400);
+})();`;
+
 let root = null, current = null, bookmarks = [], iframe = null, floatBtn = null;
 
 export function closeReader() { if (root) { root.remove(); root = null; current = null; } }
@@ -51,11 +77,11 @@ export async function openReader(id) {
     // books keep their own place; remember which key, and clear it when the reader asked to start over
     const bid = (html.match(/const BID='([^']+)'/) || [])[1];
     if (bid) {
-      try { localStorage.setItem('ah_bid_' + r.id, bid); if (sessionStorage.getItem('ah_start') === r.id) localStorage.removeItem('aster2:' + bid + ':ch'); } catch (e) {}
+      try { localStorage.setItem('ah_bid_' + r.id, bid); if (sessionStorage.getItem('ah_start') === r.id) { localStorage.removeItem('aster2:' + bid + ':ch'); localStorage.removeItem('aster2:' + bid + ':read'); } } catch (e) {}
     }
     sessionStorage.removeItem('ah_start');
     // the postcard lands beside the letter's lower corner, not underneath it
-    html = html.replace('</head>', '<style>@media (min-width:900px){.lwrap .postcard{right:-230px;bottom:125px}}</style></head>');
+    html = html.replace('</head>', `<style>${BOOK_CSS}</style></head>`).replace(/<\/body>(?![\s\S]*<\/body>)/, `<script>${BOOK_JS}<\/script></body>`);
     iframe.addEventListener('load', onFrameLoad, { once: true });
     iframe.srcdoc = html;
   } catch (e) { fail(e); root.querySelector('.loading').textContent = t('error'); }
@@ -116,7 +142,7 @@ function showFloat(doc) {
   const block = blockOf(range.startContainer); if (!block) return;
   hideFloat();
   floatBtn = document.createElement('button');
-  floatBtn.className = 'btn btn-sm btn-gold'; floatBtn.style.cssText = `position:fixed;z-index:50;left:${Math.max(10, fr.left + rect.left + rect.width / 2 - 90)}px;top:${Math.max(70, fr.top + rect.top - 48)}px;box-shadow:0 10px 30px rgba(0,0,0,.5)`;
+  floatBtn.className = 'mark-btn'; floatBtn.style.cssText = `position:fixed;z-index:50;left:${Math.max(10, fr.left + rect.left + rect.width / 2 - 90)}px;top:${Math.max(70, fr.top + rect.top - 48)}px`;
   floatBtn.innerHTML = `${I.icon.ribbon} ${t('markPassage')}`;
   floatBtn.addEventListener('mousedown', (e) => e.preventDefault());
   floatBtn.addEventListener('click', async () => {
