@@ -61,7 +61,7 @@ export async function renderArchive(page, whoId) {
       const art = (html.match(/class="cfront"><img[^>]*?src="(data:image\/[^"]+)"/) || [])[1];
       if (art && page.isConnected) { showArt(art); try { Object.keys(localStorage).filter(k => k.startsWith('ah_cover_' + report.id)).forEach(k => localStorage.removeItem(k)); localStorage.setItem(artKey, art); } catch (e) {} }
       else book.classList.remove('art-wait');
-    } catch (e) { console.warn(e); }
+    } catch (e) { console.warn(e); book.classList.remove('art-wait'); }
   })();
   // with a real book: the camera dives into the cover instead of opening a second, empty book
   const dive = () => {
