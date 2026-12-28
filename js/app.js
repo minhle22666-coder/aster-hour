@@ -107,6 +107,32 @@ export const nameOf = (p) => p ? p.display_name || p.username : '';
 export async function refreshPeople() { await loadPeople(); }
 
 let heartbeat;
+export const avIn = (p) => p && p.avatar ? `<img class="ava-img" src="/assets/ava/${p.avatar}.webp" alt="">` : esc(initials(nameOf(p)));
+
+// first visit without a picture: ask them to choose the image that feels most like their soul
+const AVAS = Array.from({ length: 12 }, (_, i) => 'ava' + String(i + 1).padStart(2, '0'));
+export function askAvatar(force = false) {
+  if (!state.me || (!force && (state.me.avatar || sessionStorage.getItem('ah_ava_later')))) return;
+  if (document.querySelector('.ava-modal')) return;
+  const vi = getLang() === 'vi'; let pick = state.me.avatar || '';
+  const m = document.createElement('div'); m.className = 'ava-modal';
+  m.innerHTML = `<div class="ava-panel glass" role="dialog" aria-modal="true">
+    <div class="eyebrow">${vi ? 'Gương mặt của linh hồn' : 'The face of your soul'}</div>
+    <h2>${vi ? 'Chọn ảnh đại diện của bạn' : 'Choose your portrait'}</h2>
+    <p>${vi ? 'Nhìn lướt qua tất cả, rồi chọn theo bản năng tấm ảnh khiến bạn thấy hạnh phúc, bình yên nhất. Ảnh giúp mọi người nhận ra bạn, và cho thấy năng lượng thật của bạn.' : 'Glance over them all, then choose by instinct the one that makes you feel happiest and most at peace. It helps others know you, and shows your true energy.'}</p>
+    <div class="ava-grid">${AVAS.map((a, i) => `<button type="button" class="ava-opt${a === pick ? ' on' : ''}" data-a="${a}" style="animation-delay:${i * 45}ms"><img src="/assets/ava/${a}.webp" alt=""></button>`).join('')}</div>
+    <div class="ava-actions"><button type="button" class="btn btn-quiet" id="avaLater">${vi ? 'Để sau' : 'Later'}</button><button type="button" class="btn btn-lux" id="avaOk" ${pick ? '' : 'disabled'}><span>${vi ? 'Đây là mình' : 'This is me'}</span></button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelectorAll('.ava-opt').forEach(b => b.addEventListener('click', () => {
+    m.querySelectorAll('.ava-opt').forEach(x => x.classList.toggle('on', x === b)); pick = b.dataset.a; m.querySelector('#avaOk').disabled = false; }));
+  m.querySelector('#avaLater').addEventListener('click', () => { sessionStorage.setItem('ah_ava_later', '1'); m.remove(); });
+  m.querySelector('#avaOk').addEventListener('click', async () => {
+    try { await rpc('set_my_avatar', { p_avatar: pick }); } catch (e) { fail(e); return; }
+    state.me.avatar = pick; const pp = state.people.find(x => x.id === state.me.id); if (pp) pp.avatar = pick;
+    m.classList.add('out'); setTimeout(() => m.remove(), 400); route();
+  });
+}
+
 async function afterSignIn(fresh) {
   const { data } = await sb.auth.getSession();
   state.session = data.session;
@@ -122,9 +148,11 @@ async function afterSignIn(fresh) {
     history.replaceState(null, '', '#/home');
     // the home page is drawn underneath while the film dissolves, so there is no jolt at the end
     await playIntro(getLang(), { onReveal: route });
+    askAvatar();
     return;
   }
   route();
+  askAvatar();
 }
 
 function startPresence() {
@@ -160,12 +188,13 @@ function shell(active, inner, scene = 'home') {
       ${langSwitch()}
       <button class="btn btn-icon burger" type="button" aria-label="menu" id="burger">${I.icon.menu}</button>
       <div style="position:relative">
-        <button class="userbtn" type="button" id="userBtn" aria-haspopup="true" aria-label="${t('profile')}"><span class="avatar ring"><span>${esc(initials(nameOf(me)))}</span></span></button>
+        <button class="userbtn" type="button" id="userBtn" aria-haspopup="true" aria-label="${t('profile')}"><span class="avatar ring"><span>${avIn(me)}</span></span></button>
         <div class="menu card" id="userMenu">
           <div class="who">${esc(nameOf(me))}<div class="mute" style="font-size:13px;font-family:var(--serif)">${isAdmin() ? t('admin') : t('member')}</div></div>
           <a href="#/profile/${me.id}">${I.icon.user} ${t('profile')}</a>
           <a href="#/settings">${I.icon.gear} ${t('settings')}</a>
           ${isAdmin() ? `<a href="#/admin">${I.icon.desk} ${t('navAdmin')}</a>` : ''}
+          <button type="button" id="pickAva">${I.icon.user} ${getLang() === 'vi' ? 'Đổi ảnh đại diện' : 'Change portrait'}</button>
           <button type="button" id="replay">${I.star4()} ${getLang() === 'vi' ? 'Xem lại đoạn mở đầu' : 'Replay the opening'}</button>
           <button type="button" id="logout">${I.icon.back} ${t('signOut')}</button>
         </div>
@@ -177,6 +206,7 @@ function shell(active, inner, scene = 'home') {
   $('#userBtn').addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('open'); });
   $('#burger').addEventListener('click', () => $('#mainNav').classList.toggle('open'));
   $('#logout').addEventListener('click', signOut);
+  $('#pickAva').addEventListener('click', () => askAvatar(true));
   $('#replay').addEventListener('click', async () => { await playIntro(getLang()); });
   return $('#page');
 }
@@ -215,7 +245,7 @@ async function renderHome() {
   const page = shell('home', `
     <section class="home-hero">
       <div class="greeting">
-        ${(() => { const sun = me.summary?.astrology?.sun; const g = zodiacGlyph(sun); return `<span class="g-ring" title="${esc(sun || '')}">${g ? `<span class="zg">${g}</span>` : `<span>${esc(initials(nameOf(me)))}</span>`}</span>`; })()}
+        ${(() => { const sun = me.summary?.astrology?.sun; const g = zodiacGlyph(sun); return `<span class="g-ring" title="${esc(sun || '')}">${g ? `<span class="zg">${g}</span>` : `<span>${avIn(me)}</span>`}</span>`; })()}
         <div><small>${t('welcomeName')}</small><strong>${esc(nameOf(me))}</strong></div>
       </div>
       ${slogan('h1')}
@@ -259,7 +289,7 @@ async function renderProfile(id) {
   const chips = (p.groups || []).map(g => `<span class="chip ${g.kind}">${t(g.kind)}</span>`).join('');
   const page = shell(id === state.me.id ? '' : 'connections', `
     <section class="profile-head">
-      <span class="avatar">${esc(initials(nameOf(p)))}</span>
+      <span class="avatar">${avIn(p)}</span>
       <div><div class="eyebrow">${t('profileOf')}</div><h1>${esc(nameOf(p))}</h1>
       <div class="meta">${p.full_name && p.full_name !== nameOf(p) ? esc(p.full_name) + ' · ' : ''}${born}</div><div style="margin-top:6px">${p.role === 'admin' ? `<span class="chip admin">${t('admin')}</span>` : ''}${chips}</div></div>
     </section>
@@ -337,13 +367,13 @@ async function renderConnections(tab) {
     const nodes = list.map((o, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n + (n === 1 ? Math.PI / 2 : 0); return { ...o, x: 50 + Math.cos(a) * 38, y: 50 + Math.sin(a) * 36 }; });
     body = `<div class="constellation">
       <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none">${nodes.map(nd => `<line x1="50" y1="50" x2="${nd.x}" y2="${nd.y}" stroke="rgba(216,191,148,.45)" stroke-width=".15" stroke-dasharray=".6 .8" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
-      <button class="node me" style="left:50%;top:50%" type="button"><span class="avatar">${esc(initials(nameOf(me)))}</span><span>${t('you')}</span></button>
-      ${nodes.map(nd => `<button class="node" type="button" data-go="${nd.p.id}" style="left:${nd.x}%;top:${nd.y}%"><span class="avatar ghost">${esc(initials(nameOf(nd.p)))}</span><span>${esc(nameOf(nd.p))}</span></button>`).join('')}
+      <button class="node me" style="left:50%;top:50%" type="button"><span class="avatar">${avIn(me)}</span><span>${t('you')}</span></button>
+      ${nodes.map(nd => `<button class="node" type="button" data-go="${nd.p.id}" style="left:${nd.x}%;top:${nd.y}%"><span class="avatar ghost">${avIn(nd.p)}</span><span>${esc(nameOf(nd.p))}</span></button>`).join('')}
     </div>
     <div class="conn-grid">${list.map(({ p, rel }) => {
       const r = pairReport(p.id);
       return `<article class="card conn" id="c-${p.id}">
-        <div class="pair"><span class="avatar sm">${esc(initials(nameOf(me)))}</span><span class="link">${I.star4()}</span><span class="avatar sm ghost">${esc(initials(nameOf(p)))}</span></div>
+        <div class="pair"><span class="avatar sm">${avIn(me)}</span><span class="link">${I.star4()}</span><span class="avatar sm ghost">${avIn(p)}</span></div>
         <div><h3>${esc(nameOf(p))}</h3><span class="chip ${rel}">${rel === 'family' ? I.markFamily() : I.markFriend()} ${t(rel)}</span></div>
         ${r && r.chart_paths?.length ? `<div class="thumbs" data-charts='${esc(JSON.stringify(r.chart_paths))}'></div>` : ''}
         <div class="row">
@@ -352,7 +382,7 @@ async function renderConnections(tab) {
         </div></article>`;
     }).join('')}
     ${thirdParty.filter(r => r.relation === tab).map(r => { const a = person(r.owner_id), b = person(r.partner_id); return `<article class="card conn">
-        <div class="pair"><span class="avatar sm ghost">${esc(initials(nameOf(a)))}</span><span class="link">${I.star4()}</span><span class="avatar sm ghost">${esc(initials(nameOf(b)))}</span></div>
+        <div class="pair"><span class="avatar sm ghost">${avIn(a)}</span><span class="link">${I.star4()}</span><span class="avatar sm ghost">${avIn(b)}</span></div>
         <div><h3>${esc(nameOf(a))} &amp; ${esc(nameOf(b))}</h3><span class="chip ${r.relation}">${t(r.relation)}</span></div>
         <div class="row"><a class="btn btn-sm btn-gold" href="#/read/${r.id}">${t('openReport')}</a></div></article>`; }).join('')}
     </div>`;

@@ -22,7 +22,6 @@ export async function openReader(id) {
     q = r.partner_id ? q.eq('partner_id', r.partner_id) : q.is('partner_id', null);
     const { data: alt } = await q.limit(1);
     if (alt && alt[0]) { location.replace('#/read/' + alt[0].id); return; }
-    toast(r.lang === 'vi' ? t('otherLangOnly') : t('otherLangOnlyEn'));
   }
   closeReader(); current = r;
   const title = r.title || (r.kind === 'archive' ? `${t('archiveOf')} ${nameOf(person(r.owner_id))}` : `${nameOf(person(r.owner_id))} & ${nameOf(person(r.partner_id))}`);

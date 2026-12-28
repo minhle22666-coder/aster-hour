@@ -50,7 +50,9 @@ export async function renderArchive(page, whoId) {
   const $ = (sel) => page.querySelector(sel);
   $('#whoSel')?.addEventListener('change', (e) => { location.hash = '#/archive/' + e.target.value; });
   const book = $('#book');
-  const open = () => { if (book.classList.contains('open')) return; starDust(book); $('#stage').classList.add('zoom'); book.classList.add('open'); $('#openBtn').style.visibility = 'hidden'; };
+  const open = () => { if (book.classList.contains('open')) return; starDust(book); $('#stage').classList.add('zoom'); book.classList.add('open');
+    // after the cover settles, go straight on: the letter the first time, the real book after that
+    setTimeout(() => { if (!page.isConnected) return; if (seen && report) location.hash = '#/read/' + report.id; else openLetter(report, who, page); }, 1700); $('#openBtn').style.visibility = 'hidden'; };
   book.addEventListener('click', (e) => { if (!e.target.closest('#letter')) open(); });
   book.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
   $('#openBtn').addEventListener('click', open);
