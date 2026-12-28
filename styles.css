@@ -1011,3 +1011,19 @@ span.ripple, .btn > .ripple, .f-cta > .ripple, nav a > .ripple, .langs button > 
   #userMenu { background: rgba(8,12,24,.98); backdrop-filter: blur(16px); }
 }
 @media (max-width: 360px) { .topbar .brand > span { font-size: 14px; letter-spacing: .06em; } }
+
+/* ---------- v10: who is online ---------- */
+#onlineDock { position: fixed; left: 18px; bottom: 18px; z-index: 18; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.on-chip { pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 999px; width: max-content;
+  background: rgba(8,12,24,.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(216,191,148,.22);
+  box-shadow: 0 10px 26px rgba(0,0,0,.45); color: var(--ivory, #f3ead7); animation: onIn .6s var(--ease) both; transition: transform .3s var(--ease), border-color .3s; }
+.on-chip:hover { transform: translateX(4px); border-color: rgba(255,200,130,.55); }
+.on-chip .avatar.xs { width: 32px; height: 32px; font-size: 12px; position: relative; overflow: visible; }
+.on-chip .avatar.xs img { border-radius: 50%; }
+.on-chip .live { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #4ee08a; border: 2px solid #0a0f1c; box-shadow: 0 0 8px #4ee08a; animation: livePulse 2.4s ease-in-out infinite; }
+.on-chip .nm { font-family: var(--ny, serif); font-size: 15px; }
+.on-chip .st { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #8fe3b0; opacity: .85; }
+.on-chip.more { padding: 6px 14px; font-size: 13px; color: var(--mute); }
+@keyframes onIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes livePulse { 0%,100% { box-shadow: 0 0 4px #4ee08a; } 50% { box-shadow: 0 0 12px #4ee08a; } }
+@media (max-width: 760px) { #onlineDock { left: 10px; bottom: 10px; gap: 6px; } .on-chip { padding: 4px 12px 4px 4px; gap: 8px; } .on-chip .avatar.xs { width: 26px; height: 26px; } .on-chip .st { display: none; } .on-chip .nm { font-size: 14px; } }

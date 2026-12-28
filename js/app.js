@@ -133,6 +133,21 @@ export function askAvatar(force = false) {
   });
 }
 
+// who else is here right now: a small card with their shortest name and portrait
+export const shortName = (p) => [p.display_name, p.username, ...(p.aliases || []), p.full_name].filter(Boolean).map(x => x.trim()).sort((a, b) => a.length - b.length)[0] || '';
+function renderOnline() {
+  let dock = document.getElementById('onlineDock');
+  if (!state.session || !state.me || document.body.dataset.page !== 'app') { dock?.remove(); return; }
+  const here = [...(state.online || [])].filter(id => id !== state.me.id).map(person).filter(Boolean);
+  if (!dock) { dock = document.createElement('div'); dock.id = 'onlineDock'; document.body.appendChild(dock); }
+  const shown = here.slice(0, 5), more = here.length - shown.length;
+  dock.innerHTML = shown.map(p => `<a class="on-chip" href="${p.can_view ? '#/profile/' + p.id : '#/connections'}" title="${esc(nameOf(p))}">
+      <span class="avatar xs">${avIn(p)}<i class="live"></i></span><span class="nm">${esc(shortName(p))}</span><span class="st">${getLang() === 'vi' ? 'đang online' : 'online'}</span></a>`).join('')
+    + (more > 0 ? `<span class="on-chip more">+${more}</span>` : '');
+}
+document.addEventListener('presence', renderOnline);
+window.addEventListener('hashchange', () => setTimeout(renderOnline, 50));
+
 async function afterSignIn(fresh) {
   const { data } = await sb.auth.getSession();
   state.session = data.session;
@@ -169,13 +184,13 @@ export async function signOut() {
   clearInterval(heartbeat);
   if (state.presence) { await sb.removeChannel(state.presence); state.presence = null; }
   await sb.auth.signOut();
-  state.session = null; state.me = null; state.people = []; clearUrlCache();
+  state.session = null; state.me = null; state.people = []; clearUrlCache(); document.getElementById('onlineDock')?.remove();
   location.hash = ''; renderLogin();
 }
 
 // ---------------- shell ----------------
 function shell(active, inner, scene = 'home') {
-  setScene(scene); document.body.dataset.page = 'app';
+  setScene(scene); document.body.dataset.page = 'app'; setTimeout(renderOnline);
   const me = state.me;
   const nav = [['home', t('navHome'), I.icon.home], ['archive', t('navArchive'), I.icon.book], ['connections', t('navConnections'), I.icon.link], ['observatory', t('navObservatory'), I.icon.planet]];
   app.innerHTML = `
@@ -298,6 +313,12 @@ async function renderProfile(id) {
       <div class="card chartbox"><h4>${I.sigilTuvi()} ${t('chartTuvi')}</h4><div class="frame empty" data-path="${esc(p.tuvi_chart_path || '')}">${I.sigilTuvi()}${t('chartMissing')}</div></div>
       <div class="card chartbox"><h4>${I.sigilAstro()} ${t('chartNatal')}</h4><div class="frame empty" data-path="${esc(p.natal_chart_path || '')}">${I.sigilAstro()}${t('chartMissing')}</div></div>
     </div>`, 'plain');
+  // a family member's book can be opened from their profile
+  sb.from('reports').select('id').eq('kind', 'archive').eq('owner_id', p.id).eq('status', 'published').limit(1).then(({ data }) => {
+    if (!data || !data[0] || !page.isConnected) return;
+    const vi = getLang() === 'vi', mine = p.id === state.me.id;
+    page.querySelector('.profile-head > div')?.insertAdjacentHTML('beforeend', `<div style="margin-top:14px"><a class="btn btn-lux btn-sm" href="#/read/${data[0].id}">${I.icon.book} <span>${mine ? (vi ? 'Mở cuốn sách của tôi' : 'Open my book') : (vi ? 'Đọc cuốn sách của ' : 'Read the book of ') + esc(shortName(p))}</span></a></div>`);
+  });
   for (const fr of $$('.frame[data-path]', page)) {
     const path = fr.dataset.path; if (!path) continue;
     const url = await signedUrl('charts', path);
