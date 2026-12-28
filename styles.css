@@ -876,3 +876,4 @@ h1, h2, h3, .sec-head h2, .page-head h1, .feature h3, .sys h3, .login-card h2, .
 .sys-tuvi .sys-art { width: 340px; right: -60px; top: -40px; opacity: .13; mix-blend-mode: screen;
   -webkit-mask: radial-gradient(ellipse at 60% 40%, #000 25%, transparent 72%); mask: radial-gradient(ellipse at 60% 40%, #000 25%, transparent 72%); }
 .email-opt summary em { white-space: nowrap; flex: none; }
+.card-dots{display:none!important}

@@ -53,7 +53,7 @@ function renderLogin(errMsg = '') {
       <div class="sys-row"><span>${I.sigilAstro()} ${t('sysAstro')}</span><span>${I.sigilNum()} ${t('sysNum')}</span><span>${I.sigilTuvi()} ${t('sysTuvi')}</span></div>
     </section>
     <section class="glass login-card fade-in" style="animation-delay:.15s">
-      <span class="corner-fire" aria-hidden="true"></span><img class="corner-star" src="/assets/glint.webp" alt="" aria-hidden="true"><span class="card-light" aria-hidden="true"></span><span class="card-dots" aria-hidden="true"></span>
+      <span class="corner-fire" aria-hidden="true"></span><img class="corner-star" src="/assets/glint.webp" alt="" aria-hidden="true"><span class="card-light" aria-hidden="true"></span>
       <div class="head"><h2>${t('welcomeBack')}</h2><div class="sub">${t('stepIn')}</div></div>
       <form id="loginForm" autocomplete="on" novalidate>
         <div class="field">${I.icon.user}<input id="u" name="username" autocomplete="username" placeholder="${t('username')}" aria-label="${t('username')}" required></div>
