@@ -47,7 +47,15 @@ export async function openReader(id) {
   try {
     const { data: blob, error: e2 } = await sb.storage.from('reports').download(r.storage_path);
     if (e2) throw e2;
-    const html = await blob.text();
+    let html = await blob.text();
+    // books keep their own place; remember which key, and clear it when the reader asked to start over
+    const bid = (html.match(/const BID='([^']+)'/) || [])[1];
+    if (bid) {
+      try { localStorage.setItem('ah_bid_' + r.id, bid); if (sessionStorage.getItem('ah_start') === r.id) localStorage.removeItem('aster2:' + bid + ':ch'); } catch (e) {}
+    }
+    sessionStorage.removeItem('ah_start');
+    // the postcard lands beside the letter's lower corner, not underneath it
+    html = html.replace('</head>', '<style>@media (min-width:900px){.lwrap .postcard{right:-230px;bottom:20px}}</style></head>');
     iframe.addEventListener('load', onFrameLoad, { once: true });
     iframe.srcdoc = html;
   } catch (e) { fail(e); root.querySelector('.loading').textContent = t('error'); }

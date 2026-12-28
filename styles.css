@@ -953,3 +953,15 @@ span.ripple, .btn > .ripple, .f-cta > .ripple, nav a > .ripple, .langs button > 
 .ava-actions { display: flex; justify-content: center; gap: 12px; margin-top: 24px; }
 @media (max-width: 560px) { .ava-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; } .ava-panel { padding: 26px 18px 20px; } }
 .ava-panel { width: min(640px, 100%); padding-top: 28px; } .ava-grid { gap: 12px; }
+
+/* ---------- v8: archive door ---------- */
+.arc-open { min-height: calc(100vh - 200px); display: grid; place-items: center; padding: 20px 0; }
+.arc-card { width: min(620px, 100%); text-align: center; padding: 46px 40px 40px; position: relative; overflow: hidden; }
+.arc-card::after { content: ''; position: absolute; left: 50%; top: -40%; width: 120%; height: 90%; transform: translateX(-50%); pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255,176,90,.18), transparent); }
+.arc-emb { width: 86px; margin: 0 auto 14px; color: #e6c38a; filter: drop-shadow(0 0 14px rgba(255,170,90,.45)); animation: bookFloat 6s ease-in-out infinite; }
+.arc-emb svg { width: 100%; height: auto; }
+.arc-card h1 { font-size: clamp(30px, 4vw, 46px); margin: 8px 0 10px; }
+.arc-card h1 em { font-family: var(--display); font-style: italic; color: var(--gold-hi); display: block; }
+.arc-card p { color: var(--mute); font-style: italic; margin: 0 auto 26px; }
+.arc-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; position: relative; z-index: 1; }
