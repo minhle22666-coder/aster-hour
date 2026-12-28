@@ -66,10 +66,13 @@ export async function renderArchive(page, whoId) {
   // with a real book: the camera dives into the cover instead of opening a second, empty book
   const dive = () => {
     if (book.classList.contains('diving')) return; book.classList.remove('idle'); book.classList.add('diving');
-    starDust(book); $('#stage').classList.add('dive'); $('#openBtn').style.visibility = 'hidden';
+    $('#stage').classList.add('dive'); $('#openBtn').style.visibility = 'hidden';
     const veil = document.createElement('div'); veil.className = 'dive-veil'; document.body.appendChild(veil);
-    setTimeout(() => { if (!page.isConnected) { veil.remove(); return; } sessionStorage.setItem('ah_start', report.id); sessionStorage.setItem('ah_auto', report.id); sessionStorage.setItem('ah_arrive', '1'); location.hash = '#/read/' + report.id; }, 950);
-    setTimeout(() => veil.classList.add('out'), 1500); setTimeout(() => veil.remove(), 2400);
+    requestAnimationFrame(() => requestAnimationFrame(() => veil.classList.add('on')));
+    // the veil stays until the book has finished loading behind it, then lifts
+    let lifted = false; const lift = () => { if (lifted) return; lifted = true; veil.classList.add('out'); veil.classList.remove('on'); setTimeout(() => veil.remove(), 900); };
+    window.addEventListener('aster:reader-ready', () => setTimeout(lift, 120), { once: true }); setTimeout(lift, 6000);
+    setTimeout(() => { if (!page.isConnected) { lift(); return; } sessionStorage.setItem('ah_start', report.id); sessionStorage.setItem('ah_auto', report.id); location.hash = '#/read/' + report.id; }, 950);
   };
   const open = () => { if (report) return dive(); if (book.classList.contains('open')) return; starDust(book); $('#stage').classList.add('zoom'); book.classList.remove('idle'); book.classList.add('open');
     // after the cover settles, go straight on: the letter the first time, the real book after that
