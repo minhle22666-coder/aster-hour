@@ -191,6 +191,7 @@ function shell(active, inner, scene = 'home') {
         <button class="userbtn" type="button" id="userBtn" aria-haspopup="true" aria-label="${t('profile')}"><span class="avatar ring"><span>${avIn(me)}</span></span></button>
         <div class="menu card" id="userMenu">
           <div class="who">${esc(nameOf(me))}<div class="mute" style="font-size:13px;font-family:var(--serif)">${isAdmin() ? t('admin') : t('member')}</div></div>
+          <div class="m-nav">${nav.map(([k, l, ic]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${ic} ${l}</a>`).join('')}</div>
           <a href="#/profile/${me.id}">${I.icon.user} ${t('profile')}</a>
           <a href="#/settings">${I.icon.gear} ${t('settings')}</a>
           ${isAdmin() ? `<a href="#/admin">${I.icon.desk} ${t('navAdmin')}</a>` : ''}

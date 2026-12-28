@@ -17,11 +17,14 @@ const BOOK_CSS = `
 .edgeT.l{left:0;background:linear-gradient(90deg,#c9b48c40,transparent)}.edgeT.r{right:14px;background:linear-gradient(270deg,#c9b48c40,transparent)}
 .edgeT svg{width:18px;height:18px;color:#8a6d3f}.edgeT.r svg{transform:scaleX(-1)}
 .edgeT:hover,.edgeT:active{opacity:1}.edgeT.off{display:none}
+/* flip cards: no 'turn back' label; opening another card turns the last one back */
+.fcb .fct{display:none!important}.fcb{padding-bottom:16px!important}
 @media (max-width:979px){.edgeT{width:20px;opacity:.5}.edgeT.r{right:0}}
 `;
 const BOOK_JS = `(function(){
   var bar=document.querySelector('.bar'),sr=document.getElementById('srch'),lang=bar&&bar.querySelector('.lang');
   if(bar&&sr){bar.insertBefore(sr,lang||null);}
+  document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('.fc');if(!c)return;document.querySelectorAll('.fc.on').forEach(function(x){if(x!==c){x.classList.remove('on');x.setAttribute('aria-pressed','false');}});},true);
   var bk=document.querySelector('.book'),cp=document.getElementById('cPrev'),cn=document.getElementById('cNext');
   if(!bk||!cp||!cn)return;
   function mk(side,btn){var d=document.createElement('div');d.className='edgeT '+side;d.setAttribute('role','button');d.setAttribute('aria-label',btn.getAttribute('aria-label'));
