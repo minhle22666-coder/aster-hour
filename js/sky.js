@@ -5,7 +5,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 function seeded(seed) { let s = seed >>> 0; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909), (s >>>= 0) / 4294967296)); }
 
 const SCENES = {
-  login: { moon: [0.525, 0.36, 0.145], orbits: true, clouds: 1, glint: [0.585, 0.45] },
+  login: { moon: () => { if (W <= 980) { const r = Math.min(W, H) * 0.13; return [W - r * 0.75, r * 1.25 + 40, r]; } const r = Math.min(W * 0.13, H * 0.17); const cardLeft = anchor ? anchor.left : W * 0.62; const cy = anchor ? anchor.top + r * 0.9 : H * 0.36; return [cardLeft - r * 0.6, cy, r]; }, orbits: true, clouds: 1, glint: 'moon' },
   home: { moon: [0.86, 0.2, 0.14], orbits: true, clouds: 0.8, glint: [0.66, 0.16] },
   plain: { moon: null, orbits: false, clouds: 0.5, glint: null },
   book: { moon: null, orbits: false, clouds: 0, glint: null },
@@ -22,6 +22,8 @@ export function initSky(canvas) {
   });
 }
 
+let anchor = null;
+export function setMoonAnchor(rect) { anchor = rect ? { left: rect.left, top: rect.top } : null; if (scene === 'login') buildBase(); }
 export function setScene(name) { if (SCENES[name] && name !== scene) { scene = name; buildBase(); } }
 
 function resize() {
@@ -33,6 +35,8 @@ function resize() {
   stars = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() ** 3 * 1.5 + 0.25, a: rand(0.25, 0.95), tw: rand(0.4, 2.2), ph: rand(0, 6.28), warm: Math.random() < 0.3 }));
   buildBase();
 }
+
+function moonOf(sc) { if (!sc.moon) return null; if (typeof sc.moon === 'function') return sc.moon(); return [W * sc.moon[0], H * sc.moon[1], Math.min(W, H) * sc.moon[2] * (W < 700 ? 1.4 : 1)]; }
 
 function buildBase() {
   if (!W) return;
@@ -60,13 +64,13 @@ function buildBase() {
   }
   g.restore();
   if (sc.orbits) drawOrbits(g, sc);
-  if (sc.moon) drawMoon(g, W * sc.moon[0], H * sc.moon[1], Math.min(W, H) * sc.moon[2] * (W < 700 ? 1.4 : 1));
+  const mo = moonOf(sc); if (mo) drawMoon(g, mo[0], mo[1], mo[2]);
   if (sc.clouds) drawClouds(g, sc.clouds);
 }
 
 function drawOrbits(g, sc) {
   g.save(); g.strokeStyle = 'rgba(216,191,148,0.16)'; g.lineWidth = 0.8;
-  const cx = W * (sc.moon ? sc.moon[0] : 0.6), cy = H * (sc.moon ? sc.moon[1] : 0.4), R = Math.min(W, H);
+  const mo = moonOf(sc); const cx = mo ? mo[0] : W * 0.6, cy = mo ? mo[1] : H * 0.4, R = Math.min(W, H);
   [[0.62, 0.2, -0.35], [0.48, 0.3, 0.42], [0.8, 0.12, -0.12]].forEach(([rx, ry, rot]) => {
     g.beginPath(); g.ellipse(cx, cy, R * rx, R * ry, rot, 0, Math.PI * 2); g.stroke();
   });
@@ -152,5 +156,5 @@ function draw(now) {
     ctx.fillRect(s.x, s.y, s.r, s.r);
   }
   const sc = SCENES[scene];
-  if (sc.glint) glint(W * sc.glint[0], H * sc.glint[1], Math.min(W, H) * 0.022, 0.75 + 0.25 * Math.sin(t * 1.3));
+  if (sc.glint) { let gx, gy; if (sc.glint === 'moon') { const mo = moonOf(sc); gx = mo[0] + mo[2] * 0.45; gy = mo[1] + mo[2] * 0.62; } else { gx = W * sc.glint[0]; gy = H * sc.glint[1]; } glint(gx, gy, Math.min(W, H) * 0.02, 0.75 + 0.25 * Math.sin(t * 1.3)); }
 }

@@ -1,6 +1,6 @@
 import { sb, rpc, signedUrl, clearUrlCache } from './sb.js';
 import { t, getLang, setLang, onLang } from './i18n.js';
-import { initSky, setScene } from './sky.js';
+import { initSky, setScene, setMoonAnchor } from './sky.js';
 import { playIntro } from './intro.js';
 import * as I from './icons.js';
 import { esc, $, $$, initials, toast, fail, lightbox, fmtDate } from './ui.js';
@@ -54,6 +54,8 @@ function renderLogin(errMsg = '') {
       <div class="hint">${t('loginHint')}</div>
     </section>
   </main>`;
+  const card = $('.login-card'); const anchorMoon = () => document.contains(card) && setMoonAnchor(card.getBoundingClientRect());
+  requestAnimationFrame(anchorMoon); addEventListener('resize', anchorMoon);
   const pw = $('#p');
   $('.eye').addEventListener('click', (e) => { const show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; e.currentTarget.innerHTML = show ? I.icon.eye : I.icon.eyeOff; });
   $('#loginForm').addEventListener('submit', async (e) => {
