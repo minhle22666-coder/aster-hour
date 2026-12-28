@@ -1027,3 +1027,16 @@ span.ripple, .btn > .ripple, .f-cta > .ripple, nav a > .ripple, .langs button > 
 @keyframes onIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes livePulse { 0%,100% { box-shadow: 0 0 4px #4ee08a; } 50% { box-shadow: 0 0 12px #4ee08a; } }
 @media (max-width: 760px) { #onlineDock { left: 10px; bottom: 10px; gap: 6px; } .on-chip { padding: 4px 12px 4px 4px; gap: 8px; } .on-chip .avatar.xs { width: 26px; height: 26px; } .on-chip .st { display: none; } .on-chip .nm { font-size: 14px; } }
+/* v11: same-size cards and buttons, initials in the house style (no 3D bubble) */
+.avatar { background: #050915; border: 1.5px solid rgba(255,196,130,.75); color: #ffe2b8; font-family: var(--ny); font-weight: 400; box-shadow: 0 0 12px rgba(255,150,60,.22); }
+.avatar.ghost { border-color: rgba(255,196,130,.4); }
+.avatar.ring { border: 0; }
+#onlineDock .on-chip { width: 236px; box-sizing: border-box; }
+#onlineDock .on-chip .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#onlineDock .on-chip .st { flex: none; }
+#onlineDock .on-chip.away .live { background: #8a8f9c; box-shadow: none; animation: none; }
+#onlineDock .on-chip.away .st { color: var(--mute); text-transform: none; letter-spacing: .02em; font-style: italic; font-size: 12.5px; }
+#onlineDock .on-chip.more { width: auto; }
+.home-hero .cta-row { display: inline-grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.home-hero .cta-row .btn { justify-content: center; width: 100%; box-sizing: border-box; }
+@media (max-width: 760px) { #onlineDock .on-chip { width: 170px; } .home-hero .cta-row { display: grid; grid-template-columns: 1fr; width: 100%; } }

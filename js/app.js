@@ -135,16 +135,27 @@ export function askAvatar(force = false) {
 
 // who else is here right now: a small card with their shortest name and portrait
 export const shortName = (p) => [p.display_name, p.username, ...(p.aliases || []), p.full_name].filter(Boolean).map(x => x.trim()).sort((a, b) => a.length - b.length)[0] || '';
+let prevOnline = new Set(); const leftAt = {};
 function renderOnline() {
   let dock = document.getElementById('onlineDock');
   if (!state.session || !state.me || document.body.dataset.page !== 'app') { dock?.remove(); return; }
-  const here = [...(state.online || [])].filter(id => id !== state.me.id).map(person).filter(Boolean);
+  const now = Date.now(), on = new Set(state.online || []), vi = getLang() === 'vi';
+  prevOnline.forEach(id => { if (!on.has(id)) leftAt[id] = now; }); prevOnline = on;
+  const live = [...on].filter(id => id !== state.me.id).map(person).filter(Boolean).map(p => ({ p, live: true }));
+  // also those who were here within the last hour, with how long ago
+  const recent = state.people.filter(p => p.id !== state.me.id && !on.has(p.id))
+    .map(p => ({ p, ts: Math.max(Date.parse(p.last_seen || '') || 0, leftAt[p.id] || 0) }))
+    .filter(x => x.ts && now - x.ts < 3600e3).sort((x, y) => y.ts - x.ts);
+  const all = [...live, ...recent];
+  if (!all.length) { dock?.remove(); return; }
   if (!dock) { dock = document.createElement('div'); dock.id = 'onlineDock'; document.body.appendChild(dock); }
-  const shown = here.slice(0, 5), more = here.length - shown.length;
-  dock.innerHTML = shown.map(p => `<a class="on-chip" href="${p.can_view ? '#/profile/' + p.id : '#/connections'}" title="${esc(nameOf(p))}">
-      <span class="avatar xs">${avIn(p)}<i class="live"></i></span><span class="nm">${esc(shortName(p))}</span><span class="st">${getLang() === 'vi' ? 'đang online' : 'online'}</span></a>`).join('')
+  const shown = all.slice(0, 5), more = all.length - shown.length;
+  const ago = (ts) => { const m = Math.floor((now - ts) / 60000); return m < 1 ? (vi ? 'vừa xong' : 'just now') : vi ? `${m} phút trước` : `${m} min${m > 1 ? 's' : ''} ago`; };
+  dock.innerHTML = shown.map(x => `<a class="on-chip${x.live ? '' : ' away'}" href="${x.p.can_view ? '#/profile/' + x.p.id : '#/connections'}" title="${esc(nameOf(x.p))}">
+      <span class="avatar xs">${avIn(x.p)}<i class="live"></i></span><span class="nm">${esc(shortName(x.p))}</span><span class="st">${x.live ? 'online' : ago(x.ts)}</span></a>`).join('')
     + (more > 0 ? `<span class="on-chip more">+${more}</span>` : '');
 }
+setInterval(renderOnline, 60000);
 document.addEventListener('presence', renderOnline);
 window.addEventListener('hashchange', () => setTimeout(renderOnline, 50));
 
