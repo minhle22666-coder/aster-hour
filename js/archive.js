@@ -22,7 +22,7 @@ export async function renderArchive(page, whoId) {
       <div class="book-glow" aria-hidden="true"></div>
       <div class="bk-sparks" aria-hidden="true">${[[6,18,0],[90,10,1.3],[97,52,2.6],[3,64,.7],[88,86,3.4],[14,92,1.9],[52,2,4.1],[70,96,.4]].map(([x,y,d])=>`<span style="left:${x}%;top:${y}%;animation-delay:${d}s">${I.star4()}</span>`).join('')}</div>
       <div class="book-zoom"><div class="book-float">
-      <div class="book3d${report ? ' idle' : ''}" id="book" role="button" tabindex="0" aria-label="${t('openBook')}">
+      <div class="book3d${report ? ' idle art-wait' : ''}" id="book" role="button" tabindex="0" aria-label="${t('openBook')}">
         <div class="back"></div><div class="pages"></div><div class="pages-edge"></div><div class="spine"></div>
         <div class="endpaper">
           <div class="letter-tuck" id="letter" role="button" tabindex="0" aria-label="${t('openIt')}">
@@ -30,7 +30,7 @@ export async function renderArchive(page, whoId) {
             <div class="envelope"><div class="seal">${I.star4()}</div><div class="open-it">${t('openIt')}</div></div>
           </div>
         </div>
-        <div class="cover"><div class="front">
+        <div class="cover"><div class="front${report ? ' has-art' : ''}">
             <div class="emblem-wrap">${I.emblemArchive()}</div>
             <div class="ct foil">${t('archiveOf')}</div>
             <div class="cn foil">${esc(nameOf(who))}</div>
@@ -50,12 +50,17 @@ export async function renderArchive(page, whoId) {
   $('#whoSel')?.addEventListener('change', (e) => { location.hash = '#/archive/' + e.target.value; });
   const book = $('#book');
   // dress the cover with the book's own cover art, and keep the download for the reader
+  const artKey = report ? 'ah_cover_' + report.id + '_' + report.updated_at : '';
+  const showArt = (art) => { const f = book.querySelector('.cover .front'); f.style.backgroundImage = `url("${art}")`; book.classList.remove('art-wait'); };
+  if (report) { try { const c = localStorage.getItem(artKey); if (c) showArt(c); } catch (e) {} }
   if (report) (async () => {
     try {
+      if (!book.classList.contains('art-wait')) return;
       let html = bookCache.get(report.id);
       if (!html) { const { data: blob } = await sb.storage.from('reports').download(report.storage_path); html = await blob.text(); bookCache.set(report.id, html); }
       const art = (html.match(/class="cfront"><img[^>]*?src="(data:image\/[^"]+)"/) || [])[1];
-      if (art && page.isConnected) { const f = book.querySelector('.cover .front'); f.classList.add('has-art'); f.style.backgroundImage = `url("${art}")`; }
+      if (art && page.isConnected) { showArt(art); try { Object.keys(localStorage).filter(k => k.startsWith('ah_cover_' + report.id)).forEach(k => localStorage.removeItem(k)); localStorage.setItem(artKey, art); } catch (e) {} }
+      else book.classList.remove('art-wait');
     } catch (e) { console.warn(e); }
   })();
   // with a real book: the camera dives into the cover instead of opening a second, empty book
