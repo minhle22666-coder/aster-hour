@@ -14,6 +14,12 @@ export async function renderArchive(page, whoId) {
   const report = reports.find(r => r.lang === getLang()) || reports[0];
   const seen = localStorage.getItem('ah_letter_' + state.me.id) === '1';
 
+  // the real book exists: skip the decorative cover and go straight in (the letter comes first, once)
+  if (report && !isAdmin() || report && who.id === state.me.id) {
+    if (seen) { location.replace('#/read/' + report.id); return; }
+    page.innerHTML = '';
+    openLetter(report, who, page); return;
+  }
   page.innerHTML = `
     ${isAdmin() ? `<div style="display:flex;justify-content:flex-end;gap:10px;align-items:center;margin-bottom:8px"><span class="mute" style="font-style:italic">${t('preview')}:</span>
       <select class="input" id="whoSel" style="width:auto">${state.people.map(p => `<option value="${p.id}" ${p.id === who.id ? 'selected' : ''}>${esc(nameOf(p))}</option>`).join('')}</select></div>` : ''}
@@ -70,7 +76,7 @@ function openLetter(report, who, page) {
     <div class="fold bot"><p>${t('letter4')}</p><div class="sign">— Aster &amp; Hour</div>
       <div class="cta"><button class="btn" id="agree">${t('letterCta')}</button></div></div></div>`;
   document.body.appendChild(m);
-  m.addEventListener('click', (e) => { if (e.target === m) m.remove(); });
+  m.addEventListener('click', (e) => { if (e.target === m) { m.remove(); if (!page.querySelector('#book')) location.hash = '#/home'; } });
   m.querySelector('#agree').addEventListener('click', () => {
     localStorage.setItem('ah_letter_' + state.me.id, '1');
     m.remove();

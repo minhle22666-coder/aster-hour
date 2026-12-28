@@ -104,16 +104,14 @@ async function reports(body) {
         <label class="conn-only" hidden>${t('partner')}<select class="input" name="partner">${opts('', true)}</select></label>
         <label class="conn-only" hidden>${t('tabRelations')}<select class="input" name="relation"><option value="family">${t('family')}</option><option value="friend">${t('friend')}</option><option value="lover">${t('lover')}</option></select></label>
         <label>${t('title')}<input class="input" name="title"></label>
-        <label>${t('lang')}<select class="input" name="lang"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
         <label>${t('status')}<select class="input" name="status"><option value="published">${t('published')}</option><option value="draft">${t('draft')}</option></select></label>
         <label>${t('file')}<input class="input" type="file" name="file" accept=".html,.htm,text/html" required></label>
         <div><button class="btn btn-sm btn-gold" type="submit">${I.icon.upload} ${t('upload')}</button></div>
       </form></div>
-    <div class="card scroll-x">${list.length ? `<table class="tbl"><thead><tr><th>${t('title')}</th><th>${t('reportKind')}</th><th>${t('lang')}</th><th>${t('status')}</th><th>${t('charts')}</th><th>${t('actions')}</th></tr></thead><tbody>
+    <div class="card scroll-x">${list.length ? `<table class="tbl"><thead><tr><th>${t('title')}</th><th>${t('reportKind')}</th><th>${t('status')}</th><th>${t('charts')}</th><th>${t('actions')}</th></tr></thead><tbody>
       ${list.map(r => `<tr data-id="${r.id}">
         <td><div class="nm">${esc(r.title || '—')}</div><div class="sub">${esc(nameOf(person(r.owner_id)))}${r.partner_id ? ' & ' + esc(nameOf(person(r.partner_id))) : ''} · ${new Date(r.updated_at).toLocaleDateString()}</div></td>
         <td>${r.kind === 'archive' ? `<span class="chip">Archive</span>` : `<span class="chip ${r.relation}">${t(r.relation || 'friend')}</span>`}</td>
-        <td>${r.lang.toUpperCase()}</td>
         <td><button class="chip" data-act="status" style="cursor:pointer">${r.status === 'published' ? t('published') : t('draft')}</button></td>
         <td><div class="mini-charts" data-charts='${esc(JSON.stringify(r.chart_paths || []))}'></div></td>
         <td><div class="acts">
@@ -133,9 +131,17 @@ async function reports(body) {
     if (conn && (!f.partner.value || f.partner.value === f.owner.value)) return toast(t('partner') + '?', true);
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     try {
-      const { data: row, error } = await sb.from('reports').insert({ kind: f.kind.value, owner_id: f.owner.value, partner_id: conn ? f.partner.value : null, relation: conn ? f.relation.value : null, title: f.title.value.trim() || file.name.replace(/\.html?$/i, ''), lang: f.lang.value, status: f.status.value }).select().single();
+      const { data: row, error } = await sb.from('reports').insert({ kind: f.kind.value, owner_id: f.owner.value, partner_id: conn ? f.partner.value : null, relation: conn ? f.relation.value : null, title: f.title.value.trim() || file.name.replace(/\.html?$/i, ''), lang: 'vi', status: f.status.value }).select().single();
       if (error) throw error;
       await uploadHtml(row.id, file);
+      // a new book replaces the older one for the same person (or the same pair)
+      let q = sb.from('reports').select('id,storage_path').eq('kind', row.kind).eq('owner_id', row.owner_id).neq('id', row.id);
+      q = row.partner_id ? q.eq('partner_id', row.partner_id) : q.is('partner_id', null);
+      const { data: olds } = await q;
+      if (olds?.length) {
+        const paths = olds.map(o => o.storage_path).filter(Boolean); if (paths.length) await sb.storage.from('reports').remove(paths);
+        await sb.from('reports').delete().in('id', olds.map(o => o.id));
+      }
       toast(t('saved')); renderAdmin(page, 'reports');
     } catch (err) { fail(err); btn.disabled = false; }
   });
