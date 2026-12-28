@@ -1,5 +1,5 @@
 // Reader: opens a report's HTML book inside the site, adds passage bookmarks and a plain-text copy.
-import { sb } from './sb.js';
+import { sb, bookCache } from './sb.js';
 import { t, getLang } from './i18n.js';
 import * as I from './icons.js';
 import { esc, toast, fail } from './ui.js';
@@ -25,6 +25,7 @@ const BOOK_JS = `(function(){
   var bar=document.querySelector('.bar'),sr=document.getElementById('srch'),lang=bar&&bar.querySelector('.lang');
   if(bar&&sr){bar.insertBefore(sr,lang||null);}
   document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('.fc');if(!c)return;document.querySelectorAll('.fc.on').forEach(function(x){if(x!==c){x.classList.remove('on');x.setAttribute('aria-pressed','false');}});},true);
+  if(window.__ahAuto){var cb=document.querySelector('.cbook');if(cb)setTimeout(function(){cb.click();},60);}
   var bk=document.querySelector('.book'),cp=document.getElementById('cPrev'),cn=document.getElementById('cNext');
   if(!bk||!cp||!cn)return;
   function mk(side,btn){var d=document.createElement('div');d.className='edgeT '+side;d.setAttribute('role','button');d.setAttribute('aria-label',btn.getAttribute('aria-label'));
@@ -74,15 +75,17 @@ export async function openReader(id) {
 
   iframe = root.querySelector('iframe');
   try {
-    const { data: blob, error: e2 } = await sb.storage.from('reports').download(r.storage_path);
-    if (e2) throw e2;
-    let html = await blob.text();
+    let html = bookCache.get(r.id);
+    if (!html) { const { data: blob, error: e2 } = await sb.storage.from('reports').download(r.storage_path); if (e2) throw e2; html = await blob.text(); bookCache.set(r.id, html); }
     // books keep their own place; remember which key, and clear it when the reader asked to start over
     const bid = (html.match(/const BID='([^']+)'/) || [])[1];
     if (bid) {
       try { localStorage.setItem('ah_bid_' + r.id, bid); if (sessionStorage.getItem('ah_start') === r.id) { localStorage.removeItem('aster2:' + bid + ':ch'); localStorage.removeItem('aster2:' + bid + ':read'); } } catch (e) {}
     }
     sessionStorage.removeItem('ah_start');
+    // arriving from the Archive cover: skip the book's own cover and go straight into its opening
+    const auto = sessionStorage.getItem('ah_auto') === r.id; sessionStorage.removeItem('ah_auto');
+    if (auto) html = html.replace('</head>', '<script>window.__ahAuto=1<\/script></head>');
     // the postcard lands beside the letter's lower corner, not underneath it
     html = html.replace('</head>', `<style>${BOOK_CSS}</style></head>`).replace(/<\/body>(?![\s\S]*<\/body>)/, `<script>${BOOK_JS}<\/script></body>`);
     iframe.addEventListener('load', onFrameLoad, { once: true });

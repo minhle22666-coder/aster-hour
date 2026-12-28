@@ -1060,3 +1060,17 @@ span.ripple, .btn > .ripple, .f-cta > .ripple, nav a > .ripple, .langs button > 
 #onlineDock .on-chip, #onlineDock .on-chip.away { display: contents; }
 #onlineDock .on-chip .live { justify-self: center; }
 #onlineDock .on-chip.more { display: block; grid-column: 1 / -1; justify-self: end; }
+/* v14: the Archive shows the book itself, turning slowly in space */
+.arc-head { margin-bottom: 0; }
+.arc-head .eyebrow { font-size: 13px; letter-spacing: .5em; }
+.book3d.idle { animation: bookSway 9s ease-in-out infinite; }
+.book3d.idle:hover { animation-play-state: paused; }
+@keyframes bookSway { 0%,100% { transform: rotateY(-28deg) rotateX(7deg); } 50% { transform: rotateY(-6deg) rotateX(2deg) translateY(-6px); } }
+.cover .front.has-art { background-size: cover; background-position: center; background-color: #0b0f1d; padding: 0; }
+.cover .front.has-art > :not(.sheen) { display: none; }
+.cover .front.has-art::before, .cover .front.has-art::after { display: none; }
+.has-book .book3d .back { background: #0b0f1d; }
+.has-book .book3d .spine { background: linear-gradient(90deg, #070a14, #1a2036 50%, #070a14); }
+.has-book .book3d .letter-tuck { display: none; }
+.arc-hint { font-family: var(--display); font-style: italic; color: var(--mute); font-size: 16px; margin: 0; animation: hintPulse 3.2s ease-in-out infinite; }
+@keyframes hintPulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }

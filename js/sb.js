@@ -34,3 +34,6 @@ export async function signedUrl(bucket, path, ttl = 3600) {
   return data.signedUrl;
 }
 export const clearUrlCache = () => urlCache.clear();
+
+// a book downloaded for its cover is kept here so the reader opens it without a second download
+export const bookCache = new Map();

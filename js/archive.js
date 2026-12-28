@@ -1,4 +1,4 @@
-import { sb } from './sb.js';
+import { sb, bookCache } from './sb.js';
 import { t, getLang } from './i18n.js';
 import * as I from './icons.js';
 import { esc, fail } from './ui.js';
@@ -8,25 +8,21 @@ export async function renderArchive(page, whoId) {
   const who = (isAdmin() && whoId && person(whoId)) || state.me;
   let reports = [];
   try {
-    const { data, error } = await sb.from('reports').select('id,lang,title,status,updated_at').eq('kind', 'archive').eq('owner_id', who.id).order('updated_at', { ascending: false });
+    const { data, error } = await sb.from('reports').select('id,lang,title,status,updated_at,storage_path').eq('kind', 'archive').eq('owner_id', who.id).order('updated_at', { ascending: false });
     if (error) throw error; reports = data || [];
   } catch (e) { fail(e); }
   const report = reports.find(r => r.lang === getLang()) || reports[0];
   const seen = localStorage.getItem('ah_letter_' + state.me.id) === '1';
 
-  // the real book exists: open it straight away at its own 3D cover
-  if (report && (!isAdmin() || who.id === state.me.id)) {
-    sessionStorage.setItem('ah_start', report.id); location.replace('#/read/' + report.id); return;
-  }
   page.innerHTML = `
     ${isAdmin() ? `<div style="display:flex;justify-content:flex-end;gap:10px;align-items:center;margin-bottom:8px"><span class="mute" style="font-style:italic">${t('preview')}:</span>
       <select class="input" id="whoSel" style="width:auto">${state.people.map(p => `<option value="${p.id}" ${p.id === who.id ? 'selected' : ''}>${esc(nameOf(p))}</option>`).join('')}</select></div>` : ''}
-    <div class="page-head" style="margin-bottom:2vh"><div class="eyebrow">${t('tierI')}</div><h1>${t('archiveTitle')}</h1><p>${t('archiveIntro')}</p></div>
-    <div class="archive-stage" id="stage">
+    ${report ? `<div class="page-head arc-head"><div class="eyebrow">${t('tierI')}</div></div>` : `<div class="page-head" style="margin-bottom:2vh"><div class="eyebrow">${t('tierI')}</div><h1>${t('archiveTitle')}</h1><p>${t('archiveIntro')}</p></div>`}
+    <div class="archive-stage${report ? ' has-book' : ''}" id="stage">
       <div class="book-glow" aria-hidden="true"></div>
       <div class="bk-sparks" aria-hidden="true">${[[6,18,0],[90,10,1.3],[97,52,2.6],[3,64,.7],[88,86,3.4],[14,92,1.9],[52,2,4.1],[70,96,.4]].map(([x,y,d])=>`<span style="left:${x}%;top:${y}%;animation-delay:${d}s">${I.star4()}</span>`).join('')}</div>
       <div class="book-zoom"><div class="book-float">
-      <div class="book3d" id="book" role="button" tabindex="0" aria-label="${t('openBook')}">
+      <div class="book3d${report ? ' idle' : ''}" id="book" role="button" tabindex="0" aria-label="${t('openBook')}">
         <div class="back"></div><div class="pages"></div><div class="pages-edge"></div><div class="spine"></div>
         <div class="endpaper">
           <div class="letter-tuck" id="letter" role="button" tabindex="0" aria-label="${t('openIt')}">
@@ -46,17 +42,25 @@ export async function renderArchive(page, whoId) {
       </div></div>
     </div>
     <div style="text-align:center;margin-top:-4vh;display:flex;gap:12px;justify-content:center;flex-wrap:wrap" id="belowBook">
-      <button class="btn" id="openBtn">${t('openBook')} ${I.star4()}</button>
-      ${seen && report ? `<a class="btn btn-gold" href="#/read/${report.id}">${getLang() === 'vi' ? 'Đọc tiếp' : 'Continue reading'} ${I.icon.arrow}</a>` : ''}
+      ${report ? `<p class="arc-hint" id="openBtn">${getLang() === 'vi' ? 'Chạm vào bìa để mở sách' : 'Tap the cover to open the book'}</p>` : `<button class="btn" id="openBtn">${t('openBook')} ${I.star4()}</button>`}
     </div>`;
 
   if (!page.isConnected) return;
   const $ = (sel) => page.querySelector(sel);
   $('#whoSel')?.addEventListener('change', (e) => { location.hash = '#/archive/' + e.target.value; });
   const book = $('#book');
-  const open = () => { if (book.classList.contains('open')) return; starDust(book); $('#stage').classList.add('zoom'); book.classList.add('open');
+  // dress the cover with the book's own cover art, and keep the download for the reader
+  if (report) (async () => {
+    try {
+      let html = bookCache.get(report.id);
+      if (!html) { const { data: blob } = await sb.storage.from('reports').download(report.storage_path); html = await blob.text(); bookCache.set(report.id, html); }
+      const art = (html.match(/class="cfront"><img[^>]*?src="(data:image\/[^"]+)"/) || [])[1];
+      if (art && page.isConnected) { const f = book.querySelector('.cover .front'); f.classList.add('has-art'); f.style.backgroundImage = `url("${art}")`; }
+    } catch (e) { console.warn(e); }
+  })();
+  const open = () => { if (book.classList.contains('open')) return; starDust(book); $('#stage').classList.add('zoom'); book.classList.remove('idle'); book.classList.add('open');
     // after the cover settles, go straight on: the letter the first time, the real book after that
-    setTimeout(() => { if (!page.isConnected) return; if (report) { sessionStorage.setItem('ah_start', report.id); location.hash = '#/read/' + report.id; } else openLetter(report, who, page); }, 1700); $('#openBtn').style.visibility = 'hidden'; };
+    setTimeout(() => { if (!page.isConnected) return; if (report) { sessionStorage.setItem('ah_start', report.id); sessionStorage.setItem('ah_auto', report.id); location.hash = '#/read/' + report.id; } else openLetter(report, who, page); }, report ? 1150 : 1700); $('#openBtn').style.visibility = 'hidden'; };
   book.addEventListener('click', (e) => { if (!e.target.closest('#letter')) open(); });
   book.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
   $('#openBtn').addEventListener('click', open);
