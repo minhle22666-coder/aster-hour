@@ -126,7 +126,7 @@ export const STR = {
     ctaOpenBook: 'Mở cuốn sách', ctaSeeConn: 'Xem các mối kết nối', ctaPreview: 'Xem trước',
     sReady: 'Sẵn sàng', sWriting: 'Đang viết', sSoon: 'Sắp ra mắt', sPreparing: 'Đang chuẩn bị',
     passportSub: 'Những điểm cốt lõi trong lá số của bạn, gom về một chỗ.', scroll: 'Khám phá ba tầng',
-    privateArchive: 'Kho lưu trữ thiên văn riêng tư', optional: 'Không bắt buộc',
+    privateArchive: 'Kho lưu trữ thiên văn riêng tư', optional: 'Tuỳ chọn',
     welcomeName: 'Chào mừng trở lại,', addEmail: 'Thêm email để nhận bản lưu văn bản',
     obsW1: 'Một bản đọc ngắn mỗi sáng thứ Hai', obsW2: 'Góc nào của đời sống đang được bầu trời soi sáng tuần này',
     tagline1: 'The stars above.',
