@@ -879,3 +879,57 @@ h1, h2, h3, .sec-head h2, .page-head h1, .feature h3, .sys h3, .login-card h2, .
 .card-dots{display:none!important}
 span.ripple, .btn > .ripple, .f-cta > .ripple, nav a > .ripple, .langs button > .ripple { position: absolute !important; z-index: 0 !important; }
 .topbar nav a, .langs button, .rel-tab, .tabs button { overflow: hidden; }
+
+/* ---------- v6: zodiac halo, login edge light, living book ---------- */
+/* zodiac ring: two comets of light circling, with a soft halo that turns with them */
+.g-ring { position: relative; isolation: isolate; animation: none;
+  background: conic-gradient(from var(--ga), rgba(255,214,150,0) 0deg, rgba(255,190,110,.35) 60deg, #fff2d6 96deg, rgba(255,170,90,0) 104deg, rgba(216,191,148,.12) 180deg, rgba(255,190,110,.3) 240deg, #ffd59a 276deg, rgba(255,170,90,0) 284deg, rgba(216,191,148,.12) 360deg);
+  animation: ga 4.5s linear infinite; box-shadow: 0 0 22px rgba(255,170,90,.22); }
+.g-ring::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; z-index: -1; pointer-events: none;
+  background: conic-gradient(from var(--ga), transparent 50deg, rgba(255,180,100,.55) 96deg, transparent 130deg, transparent 230deg, rgba(255,200,130,.45) 276deg, transparent 310deg);
+  filter: blur(8px); animation: ga 4.5s linear infinite; }
+.g-ring::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; border: 1px solid rgba(255,214,160,.12); }
+.g-ring .zg { animation: zgGlow 4.5s ease-in-out infinite; }
+@keyframes zgGlow { 0%,100% { text-shadow: 0 0 10px rgba(255,170,90,.6), 0 0 2px rgba(255,236,200,.9); } 50% { text-shadow: 0 0 18px rgba(255,180,100,.95), 0 0 4px #fff3dc; } }
+
+/* login card: a thread of light runs up the left edge, round the lit corner, along the top, then fades */
+@property --run { syntax: '<angle>'; inherits: false; initial-value: 230deg; }
+.login-card .edge-run { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 4; filter: drop-shadow(0 0 5px rgba(255,170,80,.95)) drop-shadow(0 0 12px rgba(255,140,50,.5)); }
+.login-card .edge-run i { position: absolute; inset: 0; border-radius: inherit; padding: 1.6px;
+  background: conic-gradient(from var(--run), rgba(255,170,80,0) 0deg, rgba(255,170,80,.25) 14deg, #ffe7bf 27deg, #fff 29deg, rgba(255,200,130,0) 31deg, rgba(255,170,80,0) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: edgeRun 6s cubic-bezier(.5,.1,.35,1) infinite; }
+@keyframes edgeRun {
+  0% { --run: 215deg; opacity: 0; } 8% { opacity: 1; } 46% { opacity: 1; } 58% { --run: 395deg; opacity: 0; } 100% { --run: 395deg; opacity: 0; } }
+
+/* the book breathes: a slow float, warm glow beneath, a sheen across the foil, stars that blink nearby */
+.archive-stage { position: relative; }
+.archive-stage > * { grid-area: 1 / 1; }
+.book-zoom, .book-float { transform-style: preserve-3d; }
+.book-float { animation: bookFloat 6s ease-in-out infinite; }
+@keyframes bookFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.book-glow { width: min(560px, 90vw); aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,176,90,.22), rgba(255,150,60,.08) 38%, transparent 66%); animation: glowPulse 6s ease-in-out infinite; }
+@keyframes glowPulse { 0%,100% { opacity: .65; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
+.bk-sparks { width: min(560px, 92vw); height: min(640px, 120vw); position: relative; pointer-events: none; }
+.bk-sparks span { position: absolute; width: 14px; color: #ffd9a0; opacity: 0; filter: drop-shadow(0 0 6px rgba(255,180,100,.9)); animation: bkTw 5s ease-in-out infinite; }
+.bk-sparks span svg { width: 100%; height: auto; display: block; }
+@keyframes bkTw { 0%,100% { opacity: 0; transform: scale(.3) rotate(0); } 45% { opacity: .95; transform: scale(1) rotate(45deg); } 70% { opacity: 0; transform: scale(.4) rotate(90deg); } }
+.cover .front .sheen { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 2; }
+.cover .front .sheen::before { content: ''; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 45%; transform: skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(255,226,170,.05) 30%, rgba(255,236,200,.22) 50%, rgba(255,226,170,.05) 70%, transparent); mix-blend-mode: screen;
+  animation: sheen 5.5s ease-in-out infinite; }
+@keyframes sheen { 0%, 55% { left: -60%; } 85%, 100% { left: 130%; } }
+/* on open: the camera leans in toward the page */
+.archive-stage.zoom .book-zoom { animation: dollyIn 2.4s cubic-bezier(.3,.05,.2,1) forwards; }
+@keyframes dollyIn { 0% { transform: scale(1); } 55% { transform: scale(1.16); } 100% { transform: scale(1.08); } }
+.archive-stage.zoom .bk-sparks span { animation-duration: 2.6s; }
+.archive-stage.zoom .book-glow { background: radial-gradient(circle, rgba(255,214,160,.32), rgba(255,170,80,.1) 40%, transparent 68%); }
+.dust-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
+@media (max-width: 760px) { @keyframes dollyIn { 0% { transform: scale(1); } 55% { transform: scale(1.08); } 100% { transform: scale(1.03); } } }
+@media (prefers-reduced-motion: reduce) { .book-float, .book-glow, .bk-sparks span, .cover .front .sheen::before, .login-card .edge-run i, .g-ring, .g-ring::before { animation: none !important; } }
+.book-glow { width: min(620px, 95vw); aspect-ratio: 1.1; background: radial-gradient(ellipse at 50% 55%, rgba(255,176,90,.34), rgba(255,150,60,.12) 36%, rgba(255,150,60,0) 64%); }
+.bk-sparks span { width: 17px; }
+.login-card .edge-run { filter: drop-shadow(0 0 4px #ffb560) drop-shadow(0 0 14px rgba(255,140,50,.7)); }
+.login-card .edge-run i { padding: 2px; background: conic-gradient(from var(--run), rgba(255,170,80,0) 0deg, rgba(255,170,80,.3) 18deg, #ffe7bf 33deg, #fff 35deg, rgba(255,200,130,0) 37deg, rgba(255,170,80,0) 360deg); }

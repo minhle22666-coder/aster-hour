@@ -34,7 +34,7 @@ document.addEventListener('pointerdown', (e) => {
   if (!host) return;
   const r = host.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;
   const s = document.createElement('span'); s.className = 'ripple';
-  s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  s.style.cssText = `position:absolute;pointer-events:none;width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
   host.appendChild(s); setTimeout(() => s.remove(), 750);
 });
@@ -53,7 +53,7 @@ function renderLogin(errMsg = '') {
       <div class="sys-row"><span>${I.sigilAstro()} ${t('sysAstro')}</span><span>${I.sigilNum()} ${t('sysNum')}</span><span>${I.sigilTuvi()} ${t('sysTuvi')}</span></div>
     </section>
     <section class="glass login-card fade-in" style="animation-delay:.15s">
-      <span class="corner-fire" aria-hidden="true"></span><img class="corner-star" src="/assets/glint.webp" alt="" aria-hidden="true"><span class="card-light" aria-hidden="true"></span>
+      <span class="corner-fire" aria-hidden="true"></span><img class="corner-star" src="/assets/glint.webp" alt="" aria-hidden="true"><span class="card-light" aria-hidden="true"></span><span class="edge-run" aria-hidden="true"><i></i></span>
       <div class="head"><h2>${t('welcomeBack')}</h2><div class="sub">${t('stepIn')}</div></div>
       <form id="loginForm" autocomplete="on" novalidate>
         <div class="field">${I.icon.user}<input id="u" name="username" autocomplete="username" placeholder="${t('username')}" aria-label="${t('username')}" required></div>

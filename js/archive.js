@@ -18,7 +18,10 @@ export async function renderArchive(page, whoId) {
     ${isAdmin() ? `<div style="display:flex;justify-content:flex-end;gap:10px;align-items:center;margin-bottom:8px"><span class="mute" style="font-style:italic">${t('preview')}:</span>
       <select class="input" id="whoSel" style="width:auto">${state.people.map(p => `<option value="${p.id}" ${p.id === who.id ? 'selected' : ''}>${esc(nameOf(p))}</option>`).join('')}</select></div>` : ''}
     <div class="page-head" style="margin-bottom:2vh"><div class="eyebrow">${t('tierI')}</div><h1>${t('archiveTitle')}</h1><p>${t('archiveIntro')}</p></div>
-    <div class="archive-stage">
+    <div class="archive-stage" id="stage">
+      <div class="book-glow" aria-hidden="true"></div>
+      <div class="bk-sparks" aria-hidden="true">${[[6,18,0],[90,10,1.3],[97,52,2.6],[3,64,.7],[88,86,3.4],[14,92,1.9],[52,2,4.1],[70,96,.4]].map(([x,y,d])=>`<span style="left:${x}%;top:${y}%;animation-delay:${d}s">${I.star4()}</span>`).join('')}</div>
+      <div class="book-zoom"><div class="book-float">
       <div class="book3d" id="book" role="button" tabindex="0" aria-label="${t('openBook')}">
         <div class="back"></div><div class="pages"></div><div class="pages-edge"></div><div class="spine"></div>
         <div class="endpaper">
@@ -33,8 +36,10 @@ export async function renderArchive(page, whoId) {
             <div class="cn foil">${esc(nameOf(who))}</div>
             <div class="rule" style="width:60%;margin:0 auto 10px;color:#c9a46c">${I.star4()}</div>
             <div class="cs">Astrology · Numerology · Tử Vi</div>
+            <span class="sheen" aria-hidden="true"></span>
           </div><div class="inside"></div></div>
       </div>
+      </div></div>
     </div>
     <div style="text-align:center;margin-top:-4vh;display:flex;gap:12px;justify-content:center;flex-wrap:wrap" id="belowBook">
       <button class="btn" id="openBtn">${t('openBook')} ${I.star4()}</button>
@@ -45,7 +50,7 @@ export async function renderArchive(page, whoId) {
   const $ = (sel) => page.querySelector(sel);
   $('#whoSel')?.addEventListener('change', (e) => { location.hash = '#/archive/' + e.target.value; });
   const book = $('#book');
-  const open = () => { if (book.classList.contains('open')) return; book.classList.add('open'); $('#openBtn').style.visibility = 'hidden'; };
+  const open = () => { if (book.classList.contains('open')) return; starDust(book); $('#stage').classList.add('zoom'); book.classList.add('open'); $('#openBtn').style.visibility = 'hidden'; };
   book.addEventListener('click', (e) => { if (!e.target.closest('#letter')) open(); });
   book.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
   $('#openBtn').addEventListener('click', open);
@@ -77,4 +82,42 @@ function openLetter(report, who, page) {
       page.querySelector('.emblem').style.cssText = 'width:90px;height:108px;color:var(--gold)';
     }, 500);
   });
+}
+
+// a burst of gold star dust lifting off the cover as the book opens
+function starDust(el) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = el.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const c = document.createElement('canvas'); c.className = 'dust-fx';
+  c.width = innerWidth * dpr; c.height = innerHeight * dpr; document.body.appendChild(c);
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, P = [];
+  for (let i = 0; i < 190; i++) {
+    const edge = Math.random() < .55; // half rise from the opening edge, half from the whole cover
+    const x = edge ? r.right - Math.random() * r.width * .18 : r.left + Math.random() * r.width;
+    const y = r.top + Math.random() * r.height;
+    const a = Math.atan2(y - cy, x - cx) + (Math.random() - .5) * .9, sp = 40 + Math.random() * 230;
+    P.push({ x, y, vx: Math.cos(a) * sp + (edge ? 60 : 0), vy: Math.sin(a) * sp - 40 - Math.random() * 90,
+      s: Math.random() < .12 ? 3 + Math.random() * 3.5 : .6 + Math.random() * 1.9,
+      life: 1.3 + Math.random() * 1.4, tw: Math.random() * 6, hue: Math.random() < .3 ? '255,246,226' : '255,' + (196 + Math.random() * 30 | 0) + ',' + (120 + Math.random() * 50 | 0) });
+  }
+  const t0 = performance.now(); let last = t0;
+  const frame = (now) => {
+    const dt = Math.min(.05, (now - last) / 1000), el2 = (now - t0) / 1000; last = now;
+    g.clearRect(0, 0, innerWidth, innerHeight); g.globalCompositeOperation = 'lighter'; let alive = 0;
+    for (const p of P) {
+      const k = el2 / p.life; if (k >= 1) continue; alive++;
+      p.vx *= 1 - 1.6 * dt; p.vy = p.vy * (1 - 1.6 * dt) - 26 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      const a = Math.sin(Math.min(1, k * 6) * Math.PI / 2) * (1 - k) * (.6 + .4 * Math.sin(el2 * 14 + p.tw));
+      if (p.s > 3) { // a four-point sparkle
+        const L = p.s * 3 * (1 - k * .5); g.strokeStyle = `rgba(${p.hue},${a})`; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(p.x - L, p.y); g.lineTo(p.x + L, p.y); g.moveTo(p.x, p.y - L); g.lineTo(p.x, p.y + L); g.stroke();
+      }
+      const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.s * 3);
+      gr.addColorStop(0, `rgba(${p.hue},${a})`); gr.addColorStop(1, `rgba(${p.hue},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, p.s * 3, 0, 7); g.fill();
+    }
+    if (alive) requestAnimationFrame(frame); else c.remove();
+  };
+  requestAnimationFrame(frame);
 }
