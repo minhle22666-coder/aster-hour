@@ -112,7 +112,7 @@ export const avIn = (p) => p && p.avatar ? `<img class="ava-img" src="/assets/av
 // first visit without a picture: ask them to choose the image that feels most like their soul
 const AVAS = Array.from({ length: 12 }, (_, i) => 'ava' + String(i + 1).padStart(2, '0'));
 export function askAvatar(force = false) {
-  if (!state.me || (!force && (state.me.avatar || sessionStorage.getItem('ah_ava_later')))) return;
+  if (!state.me || (!force && (state.me.avatar || sessionStorage.getItem('ah_ava_later_' + state.me.id)))) return;
   if (document.querySelector('.ava-modal')) return;
   const vi = getLang() === 'vi'; let pick = state.me.avatar || '';
   const m = document.createElement('div'); m.className = 'ava-modal';
@@ -125,7 +125,7 @@ export function askAvatar(force = false) {
   document.body.appendChild(m);
   m.querySelectorAll('.ava-opt').forEach(b => b.addEventListener('click', () => {
     m.querySelectorAll('.ava-opt').forEach(x => x.classList.toggle('on', x === b)); pick = b.dataset.a; m.querySelector('#avaOk').disabled = false; }));
-  m.querySelector('#avaLater').addEventListener('click', () => { sessionStorage.setItem('ah_ava_later', '1'); m.remove(); });
+  m.querySelector('#avaLater').addEventListener('click', () => { sessionStorage.setItem('ah_ava_later_' + state.me.id, '1'); m.remove(); });
   m.querySelector('#avaOk').addEventListener('click', async () => {
     try { await rpc('set_my_avatar', { p_avatar: pick }); } catch (e) { fail(e); return; }
     state.me.avatar = pick; const pp = state.people.find(x => x.id === state.me.id); if (pp) pp.avatar = pick;
@@ -139,7 +139,6 @@ async function afterSignIn(fresh) {
   if (!state.session) return renderLogin();
   try { await loadPeople(); } catch (e) { fail(e); }
   if (!state.me) { await sb.auth.signOut(); return renderLogin(); }
-  if (!localStorage.getItem('ah_lang') && state.me.lang) setLang(state.me.lang);
   startPresence();
   clearInterval(heartbeat); rpc('touch').catch(() => {});
   heartbeat = setInterval(() => rpc('touch').catch(() => {}), 60000);

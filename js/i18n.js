@@ -240,7 +240,7 @@ export const INTRO = {
   ]
 };
 
-let lang = localStorage.getItem('ah_lang') || ((navigator.language || '').startsWith('vi') ? 'vi' : 'en');
+let lang = localStorage.getItem('ah_lang') || 'en'; // English first; each person can switch to Vietnamese
 const listeners = new Set();
 export const getLang = () => lang;
 export const t = (k) => (STR[lang] && STR[lang][k]) ?? STR.en[k] ?? k;
