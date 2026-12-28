@@ -1,7 +1,7 @@
 import { sb } from './sb.js';
 import { t, getLang } from './i18n.js';
 import * as I from './icons.js';
-import { esc, $, fail } from './ui.js';
+import { esc, fail } from './ui.js';
 import { state, isAdmin, person, nameOf } from './app.js';
 
 export async function renderArchive(page, whoId) {
@@ -41,6 +41,8 @@ export async function renderArchive(page, whoId) {
       ${seen && report ? `<a class="btn btn-gold" href="#/read/${report.id}">${getLang() === 'vi' ? 'Đọc tiếp' : 'Continue reading'} ${I.icon.arrow}</a>` : ''}
     </div>`;
 
+  if (!page.isConnected) return;
+  const $ = (sel) => page.querySelector(sel);
   $('#whoSel')?.addEventListener('change', (e) => { location.hash = '#/archive/' + e.target.value; });
   const book = $('#book');
   const open = () => { if (book.classList.contains('open')) return; book.classList.add('open'); $('#openBtn').style.visibility = 'hidden'; };
