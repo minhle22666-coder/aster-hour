@@ -31,38 +31,39 @@ function renderLogin(errMsg = '') {
   setScene('login'); closeReader();
   const remember = localStorage.getItem('ah_remember') !== '0';
   app.innerHTML = `
-  <div class="login-top"><div class="brand">${I.star4()}<span>Aster &amp; Hour</span></div>${langSwitch()}</div>
+  <div class="login-top"><div class="brand">${I.logo()}<span>Aster &amp; Hour</span></div>${langSwitch()}</div>
   <main class="login">
     <section class="hero fade-in">
+      <div class="pill">${I.icon.spark} ${t('privateArchive')}</div>
       <h1>Aster <span class="amp">&amp;</span><br>Hour</h1>
-      <div class="tag">${t('tagline1')}<br>${t('tagline2')}</div>
-      <div class="rule">${I.star4()}</div>
+      <div class="tag">${t('tagline1')}<br><em>${t('tagline2')}</em></div>
       <p>${t('heroBlurb')}</p>
+      <div class="sys-row"><span>${I.sigilAstro()} ${t('sysAstro')}</span><span>${I.sigilNum()} ${t('sysNum')}</span><span>${I.sigilTuvi()} ${t('sysTuvi')}</span></div>
     </section>
-    <section class="card login-card fade-in" style="animation-delay:.15s">
-      <div class="head">${I.star4()}<h2>${t('welcomeBack')}</h2><div class="sub">${t('stepIn')}</div></div>
+    <section class="glass login-card fade-in" style="animation-delay:.15s">
+      <span class="card-light" aria-hidden="true"></span><img class="card-flare" src="/assets/glint.webp" alt="" aria-hidden="true"><span class="card-dots" aria-hidden="true"></span>
+      <div class="head">${I.logo('head-logo')}<h2>${t('welcomeBack')}</h2><div class="sub">${t('stepIn')}</div></div>
       <form id="loginForm" autocomplete="on" novalidate>
         <div class="field">${I.icon.user}<input id="u" name="username" autocomplete="username" placeholder="${t('username')}" aria-label="${t('username')}" required></div>
         <div class="field">${I.icon.lock}<input id="p" name="password" type="password" autocomplete="current-password" placeholder="${t('password')}" aria-label="${t('password')}" required>
           <button type="button" class="eye" aria-label="show password">${I.icon.eyeOff}</button></div>
         <label class="check"><input type="checkbox" id="rem" ${remember ? 'checked' : ''}> ${t('remember')}</label>
+        <div class="or"><span>${t('optional')}</span></div>
         <div class="field">${I.icon.mail}<input id="em" name="email" type="email" autocomplete="email" placeholder="${t('emailOpt')}" aria-label="${t('emailOpt')}"></div>
         <p class="why">${t('emailWhy')}</p>
         <div class="err" role="alert">${esc(errMsg)}</div>
-        <button class="btn btn-gold" type="submit" id="go">${t('login')} ${I.star4()}</button>
+        <button class="btn btn-gold btn-enter" type="submit" id="go"><span>${t('login')}</span><span class="go-ico">${I.icon.arrow}</span></button>
       </form>
       <div class="hint">${t('loginHint')}</div>
     </section>
   </main>`;
-  const card = $('.login-card'); const anchorMoon = () => document.contains(card) && setMoonAnchor(card.getBoundingClientRect());
-  requestAnimationFrame(anchorMoon); addEventListener('resize', anchorMoon);
   const pw = $('#p');
   $('.eye').addEventListener('click', (e) => { const show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; e.currentTarget.innerHTML = show ? I.icon.eye : I.icon.eyeOff; });
   $('#loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const u = $('#u').value.trim(), p = pw.value, em = $('#em').value.trim();
     if (!u || !p) return;
-    const btn = $('#go'); btn.disabled = true; btn.textContent = t('loggingIn');
+    const btn = $('#go'); btn.disabled = true; btn.querySelector('span').textContent = t('loggingIn');
     localStorage.setItem('ah_remember', $('#rem').checked ? '1' : '0');
     try {
       const email = await rpc('login_email', { p_name: u });
@@ -133,12 +134,12 @@ export async function signOut() {
 function shell(active, inner, scene = 'home') {
   setScene(scene);
   const me = state.me;
-  const nav = [['home', t('navHome')], ['archive', t('navArchive')], ['connections', t('navConnections')], ['observatory', t('navObservatory')]];
+  const nav = [['home', t('navHome'), I.icon.home], ['archive', t('navArchive'), I.icon.book], ['connections', t('navConnections'), I.icon.link], ['observatory', t('navObservatory'), I.icon.planet]];
   app.innerHTML = `
   <header class="topbar">
-    <a class="brand" href="#/home">${I.star4()}<span>Aster &amp; Hour</span></a>
-    <nav id="mainNav">${nav.map(([k, l]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${l}</a>`).join('')}
-      ${isAdmin() ? `<a href="#/admin" class="${active === 'admin' ? 'on' : ''}">${t('navAdmin')}</a>` : ''}</nav>
+    <a class="brand" href="#/home">${I.logo()}<span>Aster &amp; Hour</span></a>
+    <nav id="mainNav">${nav.map(([k, l, ic]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}" ${active === k ? 'aria-current="page"' : ''}>${ic}<span>${l}</span></a>`).join('')}
+      ${isAdmin() ? `<a href="#/admin" class="${active === 'admin' ? 'on' : ''}">${I.icon.desk}<span>${t('navAdmin')}</span></a>` : ''}</nav>
     <div class="topright">
       ${langSwitch()}
       <button class="btn btn-icon burger" type="button" aria-label="menu" id="burger">${I.icon.menu}</button>
@@ -169,34 +170,84 @@ function systemsHtml(p) {
   const s = p.summary || {}; const a = s.astrology || {}, n = s.numerology || {}, v = s.tuvi || {};
   const row = (label, val) => `<dt>${label}</dt><dd class="${val ? '' : 'nil'}">${val ? esc(val) : t('notYet')}</dd>`;
   return `<div class="systems">
-    <article class="card sys">${I.sigilAstro('sigil')}<h3>${t('sysAstro')}</h3><div class="s-sub">${t('sysAstroSub')}</div>
+    <article class="glass sys sys-astro"><img class="sys-art" src="/assets/zodiac.webp" alt="" aria-hidden="true">${I.sigilAstro('sigil')}<h3>${t('sysAstro')}</h3><div class="s-sub">${t('sysAstroSub')}</div>
       <dl>${row(t('sun'), a.sun)}${row(t('moon'), a.moon)}${row(t('rising'), a.rising)}</dl></article>
-    <article class="card sys">${I.sigilNum('sigil')}<h3>${t('sysNum')}</h3><div class="s-sub">${t('sysNumSub')}</div>
+    <article class="glass sys sys-num"><img class="sys-art" src="/assets/constellation.webp" alt="" aria-hidden="true">${I.sigilNum('sigil')}<h3>${t('sysNum')}</h3><div class="s-sub">${t('sysNumSub')}</div>
       <dl>${row(t('lifePath'), n.life_path)}${row(t('expression'), n.expression)}${row(t('soulUrge'), n.soul_urge)}</dl></article>
-    <article class="card sys">${I.sigilTuvi('sigil')}<h3>${t('sysTuvi')}</h3><div class="s-sub">${t('sysTuviSub')}</div>
+    <article class="glass sys sys-tuvi"><span class="sys-art">${I.sigilTuvi()}</span>${I.sigilTuvi('sigil')}<h3>${t('sysTuvi')}</h3><div class="s-sub">${t('sysTuviSub')}</div>
       <dl>${row(t('tvYear'), v.year)}${row(t('tvElement'), v.element)}${row(t('tvMain'), v.main_stars)}</dl></article>
   </div>`;
 }
 
-function renderHome() {
+async function renderHome() {
   const me = state.me; const first = nameOf(me).split(' ').slice(-1)[0];
+  const li = (txt) => `<li>${I.icon.spark}<span>${txt}</span></li>`;
   const page = shell('home', `
     <section class="home-hero">
-      <div class="rule">${I.star4()}</div>
-      <div class="greet">${t('greet')} ${esc(getLang() === 'vi' ? first : nameOf(me))}.</div>
-      <h1>${t('tagline1')}<br>${t('tagline2')}</h1>
-      <p>${t('greetSub')}</p>
-      <a class="btn" href="#/archive" style="margin-top:18px">${t('navArchive')} ${I.star4()}</a>
+      <div class="pill">${I.logo('pill-logo')} ${t('greet')} ${esc(getLang() === 'vi' ? first : nameOf(me))}</div>
+      <h1>${t('tagline1')}<br><em>${t('tagline2')}</em></h1>
+      <p class="lead">${t('homeLead')}</p>
+      <div class="cta-row">
+        <a class="btn btn-gold btn-lg" href="#/archive">${I.icon.book}<span>${t('ctaMyBook')}</span></a>
+        <a class="btn btn-glass btn-lg" href="#/profile/${me.id}">${I.icon.user}<span>${t('ctaPassport')}</span></a>
+      </div>
+      <div class="status-strip glass">
+        <div class="st" data-st="book">${I.icon.book}<div><small>${t('stBook')}</small><b>…</b></div></div>
+        <div class="st" data-st="conn">${I.icon.link}<div><small>${t('stConn')}</small><b>…</b></div></div>
+        <div class="st" data-st="marks">${I.icon.ribbon}<div><small>${t('stMarks')}</small><b>…</b></div></div>
+      </div>
+      <a class="scroll-cue" href="#tiers" data-scroll>${t('scroll')} ${I.icon.down}</a>
     </section>
-    <section class="tiers">
-      <a class="tier" href="#/archive">${I.emblemArchive()}<div class="num">${t('tierI')}</div><h3>The Archive</h3><p>${t('archiveDesc')}</p><span class="go">${t('discover')} ${I.icon.arrow}</span></a>
-      <a class="tier" href="#/connections">${I.emblemConnections()}<div class="num">${t('tierII')}</div><h3>The Connections</h3><p>${t('connectionsDesc')}</p><span class="go">${t('discover')} ${I.icon.arrow}</span></a>
-      <a class="tier" href="#/observatory">${I.emblemObservatory()}<div class="num">${t('tierIII')}</div><h3>The Observatory</h3><p>${t('observatoryDesc')}</p><span class="badge">${t('comingSoon')}</span></a>
+    <section class="features" id="tiers">
+      <header class="sec-head"><div class="eyebrow">Aster &amp; Hour</div><h2>${t('whereStart')}</h2><p>${t('whereSub')}</p></header>
+      <div class="feature-grid">
+        <a class="glass feature f-archive" href="#/archive">
+          <div class="f-art"><img class="zod" src="/assets/zodiac.webp" alt=""><span class="f-halo"></span><span class="f-emblem">${I.emblemArchive()}</span></div>
+          <div class="f-body"><div class="f-top"><span class="tier-lbl">${t('tierI')}</span><span class="status s-writing" data-fs="book">${t('sWriting')}</span></div>
+            <h3>The Archive</h3><p>${t('archiveDesc')}</p>
+            <ul class="f-list">${li(t('fA1'))}${li(t('fA2'))}${li(t('fA3'))}</ul>
+            <span class="f-cta primary"><span>${t('ctaOpenBook')}</span>${I.icon.arrow}</span></div>
+          <span class="spot"></span></a>
+        <a class="glass feature f-conn" href="#/connections">
+          <div class="f-art"><img class="ecl" src="/assets/eclipse.webp" alt=""><span class="f-halo"></span><span class="f-emblem">${I.emblemConnections()}</span></div>
+          <div class="f-body"><div class="f-top"><span class="tier-lbl">${t('tierII')}</span><span class="status s-writing" data-fs="conn">${t('sPreparing')}</span></div>
+            <h3>The Connections</h3><p>${t('connectionsDesc')}</p>
+            <ul class="f-list">${li(t('fC1'))}${li(t('fC2'))}${li(t('fC3'))}</ul>
+            <span class="f-cta"><span>${t('ctaSeeConn')}</span>${I.icon.arrow}</span></div>
+          <span class="spot"></span></a>
+        <a class="glass feature f-obs soon" href="#/observatory">
+          <div class="f-art"><img class="cst" src="/assets/constellation.webp" alt=""><img class="gl" src="/assets/glint-diag.webp" alt=""><span class="f-emblem">${I.emblemObservatory()}</span></div>
+          <div class="f-body"><div class="f-top"><span class="tier-lbl">${t('tierIII')}</span><span class="status s-soon">${t('sSoon')}</span></div>
+            <h3>The Observatory</h3><p>${t('observatoryDesc')}</p>
+            <ul class="f-list">${li(t('fO1'))}${li(t('fO2'))}${li(t('fO3'))}</ul>
+            <span class="f-cta"><span>${t('ctaPreview')}</span>${I.icon.arrow}</span></div>
+          <span class="spot"></span></a>
+      </div>
     </section>
     <section class="passport">
-      <div class="passport-head"><h2>${t('journey')}</h2><div class="rule">${I.star4()}</div><a href="#/profile/${me.id}" class="gold" style="white-space:nowrap;font-style:italic">${t('viewProfile')} ${I.icon.arrow}</a></div>
+      <header class="sec-head left"><div class="eyebrow">${t('journey')}</div><h2>${esc(nameOf(me))}</h2><p>${t('passportSub')} <a href="#/profile/${me.id}" class="gold">${t('viewProfile')} ${I.icon.arrow}</a></p></header>
       ${systemsHtml(me)}
     </section>`, 'home');
+  // cursor-following light on cards
+  $$('.feature', page).forEach(c => c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }));
+  $('[data-scroll]', page)?.addEventListener('click', (e) => { e.preventDefault(); document.getElementById('tiers')?.scrollIntoView({ behavior: 'smooth' }); });
+  // live status
+  try {
+    const [{ data: reps }, { count: marks }] = await Promise.all([
+      sb.from('reports').select('id,kind,owner_id,partner_id,status'),
+      sb.from('bookmarks').select('id', { count: 'exact', head: true }).eq('user_id', me.id),
+    ]);
+    if (!page.isConnected) return;
+    const mine = (reps || []).filter(r => r.status === 'published');
+    const book = mine.some(r => r.kind === 'archive' && r.owner_id === me.id);
+    const conns = mine.filter(r => r.kind === 'connection' && (r.owner_id === me.id || r.partner_id === me.id)).length;
+    const set = (k, v, on) => { const el = $(`[data-st="${k}"]`, page); if (el) { el.querySelector('b').textContent = v; el.classList.toggle('on', !!on); } };
+    set('book', book ? t('stReady') : t('stWriting'), book);
+    set('conn', conns ? `${conns} ${t('stReportsReady')}` : t('stNone'), conns);
+    set('marks', `${marks || 0} ${t('stPassages')}`, marks);
+    const fb = $('[data-fs="book"]', page); if (fb && book) { fb.className = 'status s-ready'; fb.textContent = t('sReady'); }
+    const fc = $('[data-fs="conn"]', page); if (fc && conns) { fc.className = 'status s-ready'; fc.textContent = `${conns} report`; }
+  } catch (e) { console.warn(e); }
 }
 
 async function renderProfile(id) {

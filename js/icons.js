@@ -80,8 +80,15 @@ export const icon = {
   key: S('0 0 24 24', '<circle cx="8" cy="14" r="4"/><path d="M11 11 L20 4 M17 6 L19 8 M15 8 L17 10"/>'),
   menu: S('0 0 24 24', '<path d="M4 7 H20 M4 12 H20 M4 17 H20"/>'),
   gear: S('0 0 24 24', '<circle cx="12" cy="12" r="3"/><path d="M12 2 V5 M12 19 V22 M2 12 H5 M19 12 H22 M4.9 4.9 L7 7 M17 17 L19.1 19.1 M4.9 19.1 L7 17 M17 7 L19.1 4.9"/>'),
+  home: S('0 0 24 24', '<path d="M4 11 L12 4 L20 11 V20 H14 V14 H10 V20 H4 Z"/>'),
+  book: S('0 0 24 24', '<path d="M3 6 C6 4.5 9 4.5 12 6.5 C15 4.5 18 4.5 21 6 V19 C18 17.5 15 17.5 12 19.5 C9 17.5 6 17.5 3 19 Z"/><path d="M12 6.5 V19.5"/>'),
+  link: S('0 0 24 24', '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>'),
+  planet: S('0 0 24 24', '<circle cx="12" cy="12" r="5.5"/><ellipse cx="12" cy="12" rx="10.5" ry="3.5" transform="rotate(-20 12 12)"/>'),
+  spark: S('0 0 24 24', '<path d="M12 3 C12.5 9 15 11.5 21 12 C15 12.5 12.5 15 12 21 C11.5 15 9 12.5 3 12 C9 11.5 11.5 9 12 3Z" fill="currentColor" stroke="none"/>'),
   desk: S('0 0 24 24', '<path d="M3 9 H21 L19 20 H5 Z"/><path d="M8 9 V5 H16 V9"/><path d="M12 4 V2"/>'),
 };
 
 export const flagVN = `<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#C8102E"/><path d="M15 4 L16.18 7.63 L20 7.63 L16.91 9.87 L18.09 13.5 L15 11.26 L11.91 13.5 L13.09 9.87 L10 7.63 L13.82 7.63Z" fill="#FFCD00"/></svg>`;
 export const flagEN = `<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><clipPath id="fgb"><rect width="60" height="40"/></clipPath><g clip-path="url(#fgb)"><rect width="60" height="40" fill="#012169"/><path d="M0 0 L60 40 M60 0 L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0 L60 40 M60 0 L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0 V40 M0 20 H60" stroke="#fff" stroke-width="12"/><path d="M30 0 V40 M0 20 H60" stroke="#C8102E" stroke-width="7"/></g></svg>`;
+
+export const logo = (cls = '') => `<img class="logo ${cls}" src="/assets/logo.png" alt="" width="56" height="56">`;
