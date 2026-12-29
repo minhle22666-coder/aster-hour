@@ -1184,3 +1184,10 @@ label.up-busy::after { content: ''; position: absolute; left: 0; bottom: 0; heig
 #onlineDock .on-chip .st { color: #8fe3b0; }
 #onlineDock .on-chip.away .st { color: var(--mute); font-style: italic; }
 #onlineDock .on-chip .live, #onlineDock .on-chip .avatar.xs { align-self: center; }
+/* v19: lighter for phones — the page under an open book goes quiet, and no live blur layers to re-render on pinch-zoom */
+body.reading #bg, body.reading #sky, body.reading #glint, body.reading #app, body.reading #onlineDock { visibility: hidden; }
+@media (max-width: 760px) {
+  *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .topbar { background: rgba(5,8,18,.94) !important; }
+  .glass, .card, .ava-panel, #userMenu, .on-chip { background-color: rgba(10,14,28,.92); }
+}

@@ -14,7 +14,8 @@ export function initSky(canvas) {
   // once the reader scrolls into content, the photograph's glint steps back so it never sits on text
   addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 160), { passive: true });
   resize();
-  const loop = (now) => { draw(now); raf = requestAnimationFrame(loop); };
+  // the sky rests while a book is open: one less full-screen layer for the phone to hold
+  const loop = (now) => { if (!document.body.classList.contains('reading')) draw(now); raf = requestAnimationFrame(loop); };
   raf = requestAnimationFrame(loop);
   document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); if (!document.hidden) raf = requestAnimationFrame(loop); });
 }
@@ -27,9 +28,14 @@ export function setScene(name) {
 }
 export function setMoonAnchor() { /* the photograph now carries the moon */ }
 
+let lastW = 0;
 function resize() {
-  DPR = Math.min(devicePixelRatio || 1, 2);
-  W = innerWidth; H = innerHeight;
+  // phones: a light canvas (1x), and no rebuild when only the address bar slides in or out
+  const phone = innerWidth < 760;
+  DPR = phone ? 1 : Math.min(devicePixelRatio || 1, 2);
+  if (phone && lastW === innerWidth && stars.length) { placeGlints(); return; }
+  lastW = innerWidth;
+  W = innerWidth; H = phone ? Math.max(innerHeight, screen.height || 0) : innerHeight;
   cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
   cvs.style.width = W + 'px'; cvs.style.height = H + 'px';
   const n = Math.round(W * H / 7000);

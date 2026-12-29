@@ -83,7 +83,7 @@ const BOOK_JS = `(function(){
 
 let root = null, current = null, bookmarks = [], iframe = null, floatBtn = null;
 
-export function closeReader() { if (root) { root.remove(); root = null; current = null; } }
+export function closeReader() { if (root) { root.remove(); root = null; current = null; } document.body.classList.remove('reading'); }
 
 const BLOCKS = 'p,li,blockquote,h1,h2,h3,h4,h5,h6,figcaption,dd,dt,td,th,pre,summary';
 const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
@@ -113,7 +113,7 @@ export async function openReader(id) {
     </div>
     <div class="reader-body"><div class="loading">${t('readerLoading')}</div><iframe title="${esc(title)}"></iframe>
       <div class="page-turn"><div class="leaf"></div></div></div>`;
-  document.body.appendChild(root);
+  document.body.appendChild(root); document.body.classList.add('reading'); // the page underneath rests while a book is open
   setTimeout(() => root?.querySelector('.page-turn')?.remove(), 1300);
   root.querySelector('#rBack').addEventListener('click', () => { if (history.length > 1) history.back(); else location.hash = r.kind === 'archive' ? '#/home' : '#/connections'; });
   root.querySelector('#rBm').addEventListener('click', toggleBookmarks);
