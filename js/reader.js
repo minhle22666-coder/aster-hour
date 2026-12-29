@@ -3,7 +3,41 @@ import { sb, bookCache } from './sb.js';
 import { t, getLang } from './i18n.js';
 import * as I from './icons.js';
 import { esc, toast, fail } from './ui.js';
-import { state, person, nameOf } from './app.js';
+import { state, person, nameOf, isAdmin } from './app.js';
+
+// ---- chapter pictures shared by every Archive book ----
+async function loadChapterArt() {
+  try {
+    const { data } = await sb.from('chapter_art').select('key,path');
+    if (!data?.length) return {};
+    const { data: urls } = await sb.storage.from('art').createSignedUrls(data.map(d => d.path), 60 * 60 * 12);
+    const out = {}; data.forEach((d, i) => { const u = urls?.[i]?.signedUrl; if (u) out[d.key] = u; });
+    return out;
+  } catch (e) { console.warn(e); return {}; }
+}
+// the keeper clicks a chapter picture inside any book: choose an image, and every Archive shows it
+window.addEventListener('message', async (ev) => {
+  const m = ev.data; if (!m || m.type !== 'aster:art' || !isAdmin()) return;
+  const frame = document.querySelector('.reader iframe'); if (!frame || ev.source !== frame.contentWindow) return;
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    const vi = getLang() === 'vi';
+    try {
+      frame.contentWindow.postMessage({ type: 'aster:art-busy', key: m.key }, '*');
+      const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+      const path = `${m.key}-${Date.now()}.${ext}`;
+      const { error } = await sb.storage.from('art').upload(path, f, { contentType: f.type || 'image/jpeg', cacheControl: '31536000' }); if (error) throw error;
+      const { data: old } = await sb.from('chapter_art').select('path').eq('key', m.key).maybeSingle();
+      const { error: e2 } = await sb.from('chapter_art').upsert({ key: m.key, path, updated_at: new Date().toISOString() }); if (e2) throw e2;
+      if (old?.path && old.path !== path) sb.storage.from('art').remove([old.path]);
+      const { data: su } = await sb.storage.from('art').createSignedUrl(path, 60 * 60 * 12);
+      frame.contentWindow.postMessage({ type: 'aster:art-set', key: m.key, url: su?.signedUrl }, '*');
+      toast(vi ? 'Đã đổi ảnh chương cho mọi cuốn sách' : 'Chapter picture changed in every book');
+    } catch (e) { frame.contentWindow.postMessage({ type: 'aster:art-set', key: m.key }, '*'); fail(e); }
+  };
+  inp.click();
+});
 
 // small fixes laid over every book from the same template
 const BOOK_CSS = `
@@ -61,6 +95,12 @@ const BOOK_CSS = `
 .note{background-image:repeating-linear-gradient(180deg,transparent 0 49px,#b7c4d655 49px 50px)!important;background-position:0 6px!important}
 .ena p{--lh:50px!important;font-size:33px!important}
 @media (max-width:979px){.note .nb p{font-size:31px!important;line-height:46px!important}.note{background-image:repeating-linear-gradient(180deg,transparent 0 45px,#b7c4d655 45px 46px)!important;background-position:0 12px!important}.ena p{--lh:46px!important;font-size:29px!important}.ft .to{font-size:31px!important}}
+/* keeper: chapter pictures can be swapped with one click */
+.ah-keeper .opener .theme{cursor:pointer;transition:box-shadow .3s,transform .3s}
+.ah-keeper .opener .theme:hover{box-shadow:0 0 0 2px #c9a96e,0 10px 26px rgba(40,30,10,.25);transform:translateY(-2px)}
+.ah-tip{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;padding:7px 14px;border-radius:999px;background:rgba(19,28,48,.88);color:#f6dfb0;font:500 13px/1 var(--sc),serif;letter-spacing:.08em;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none}
+.ah-keeper .opener .theme:hover .ah-tip,.opener .theme.ah-busy .ah-tip{opacity:1}
+.opener .theme.ah-busy img{opacity:.5;transition:opacity .3s}
 /* flip cards: no 'turn back' label; opening another card turns the last one back */
 .fcb .fct{display:none!important}.fcb{padding-bottom:16px!important}
 @media (max-width:979px){.edgeT{width:20px;opacity:.5}.edgeT.r{right:0}}
@@ -71,6 +111,20 @@ const BOOK_JS = `(function(){
   document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('.fc');if(!c)return;document.querySelectorAll('.fc.on').forEach(function(x){if(x!==c){x.classList.remove('on');x.setAttribute('aria-pressed','false');}});},true);
   var se=document.getElementById('seal');if(se){var o='';try{o=parent.location.origin;}catch(e){}se.innerHTML='<img src="'+o+'/assets/seal.webp" alt="" draggable="false">';}
   var ct=document.getElementById('cta');if(ct)ct.addEventListener('click',function(){ct.classList.remove('go');void ct.offsetWidth;ct.classList.add('go');},true);
+  (function(){
+    var art=window.__ahArt||{},keyOf={};
+    document.querySelectorAll('.chap[data-i]').forEach(function(c){keyOf[c.dataset.i]=c.dataset.key||('i'+c.dataset.i);});
+    function apply(){document.querySelectorAll('.opener[data-i] .theme img').forEach(function(im){var k=keyOf[im.closest('.opener').dataset.i];if(k&&art[k]&&im.getAttribute('src')!==art[k]){im.src=art[k];im.parentNode.style.display='';}});}
+    apply();new MutationObserver(apply).observe(document.body,{childList:true,subtree:true});
+    window.addEventListener('message',function(e){var m=e.data||{};
+      if(m.type==='aster:art-busy')document.querySelectorAll('.opener .theme').forEach(function(t){if(keyOf[t.closest('.opener').dataset.i]===m.key)t.classList.add('ah-busy');});
+      if(m.type==='aster:art-set'){if(m.url)art[m.key]=m.url;document.querySelectorAll('.ah-busy').forEach(function(t){t.classList.remove('ah-busy');});apply();}});
+    if(!window.__ahAdmin)return;
+    document.body.classList.add('ah-keeper');
+    function tips(){document.querySelectorAll('.opener .theme').forEach(function(t){if(!t.querySelector('.ah-tip')){var sp=document.createElement('span');sp.className='ah-tip';sp.textContent=window.__ahVi?'Đổi ảnh chương này':'Change this chapter picture';t.appendChild(sp);}});}
+    tips();new MutationObserver(tips).observe(document.body,{childList:true,subtree:true});
+    document.addEventListener('click',function(e){if(e.button!==0)return;var t=e.target.closest&&e.target.closest('.opener .theme');if(!t)return;e.preventDefault();e.stopPropagation();var k=keyOf[t.closest('.opener').dataset.i];if(k)parent.postMessage({type:'aster:art',key:k},'*');},true);
+  })();
   if(window.__ahAuto){var cb=document.querySelector('.cbook');if(cb)setTimeout(function(){cb.click();},350);}
   var bk=document.querySelector('.book'),cp=document.getElementById('cPrev'),cn=document.getElementById('cNext');
   if(!bk||!cp||!cn)return;
@@ -133,6 +187,11 @@ export async function openReader(id) {
     // arriving from the Archive cover: skip the book's own cover and go straight into its opening
     const auto = sessionStorage.getItem('ah_auto') === r.id; sessionStorage.removeItem('ah_auto');
     if (auto) html = html.replace('</head>', '<script>window.__ahAuto=1<\/script></head>');
+    // chapter pictures chosen by the keeper replace the book's own, in every Archive
+    if (r.kind === 'archive') {
+      const art = await loadChapterArt();
+      html = html.replace('</head>', `<script>window.__ahArt=${JSON.stringify(art).replace(/</g, '\\u003c')};window.__ahAdmin=${isAdmin() ? 1 : 0};window.__ahVi=${getLang() === 'vi' ? 1 : 0}<\/script></head>`);
+    }
     // the postcard lands beside the letter's lower corner, not underneath it
     html = html.replace('</head>', `<style>${BOOK_CSS}</style></head>`).replace(/<\/body>(?![\s\S]*<\/body>)/, `<script>${BOOK_JS}<\/script></body>`);
     iframe.addEventListener('load', onFrameLoad, { once: true });
