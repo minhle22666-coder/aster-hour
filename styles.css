@@ -1172,3 +1172,15 @@ tr.fresh td { animation: rowGlow 2.4s ease-out; }
 @keyframes rowGlow { 0% { background: rgba(255,190,110,.22); } 100% { background: transparent; } }
 label.up-busy { position: relative; overflow: hidden; pointer-events: none; }
 label.up-busy::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p, 0%); background: linear-gradient(90deg, #ffb866, #ffe2b0); transition: width .25s linear; }
+/* v18: long file names stay inside the picker; online rows share one type and one baseline */
+.form-grid > label, .form-grid label { min-width: 0; }
+.file-pick { min-width: 0; max-width: 100%; overflow: hidden; }
+.file-pick .fp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-pick .fp-btn { flex: none; }
+#onlineDock { align-items: center; }
+#onlineDock .on-chip .nm, #onlineDock .on-chip .st, #onlineDock .on-chip.away .st {
+  font-family: var(--serif, 'EB Garamond', serif); font-size: 14px; line-height: 22px; font-style: normal; letter-spacing: 0; text-transform: none; display: block; }
+#onlineDock .on-chip .nm { color: var(--ivory, #f3ead7); }
+#onlineDock .on-chip .st { color: #8fe3b0; }
+#onlineDock .on-chip.away .st { color: var(--mute); font-style: italic; }
+#onlineDock .on-chip .live, #onlineDock .on-chip .avatar.xs { align-self: center; }

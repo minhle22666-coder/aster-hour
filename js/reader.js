@@ -53,6 +53,14 @@ const BOOK_CSS = `
  filter:drop-shadow(0 6px 7px rgba(45,4,12,.45)) drop-shadow(0 1px 1px rgba(0,0,0,.35));transition:transform .4s cubic-bezier(.3,.7,.3,1),filter .4s}
 .lwrap .seal:hover{transform:translateY(-2px) rotate(-4deg) scale(1.04);filter:drop-shadow(0 10px 12px rgba(45,4,12,.45)) drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .lwrap .seal img,.lwrap .seal svg{width:100%!important;height:100%!important;display:block;object-fit:contain;pointer-events:none}
+/* handwriting (Whitegone) about a third larger everywhere, ruled lines kept in step */
+.ft .to{font-size:35px!important}
+.l-sign{font-size:38px!important}
+.postcard .pcw{font-size:25px!important;line-height:1.3!important}
+.note .nb p{font-size:34px!important;line-height:50px!important}
+.note{background-image:repeating-linear-gradient(180deg,transparent 0 49px,#b7c4d655 49px 50px)!important;background-position:0 6px!important}
+.ena p{--lh:50px!important;font-size:33px!important}
+@media (max-width:979px){.note .nb p{font-size:31px!important;line-height:46px!important}.note{background-image:repeating-linear-gradient(180deg,transparent 0 45px,#b7c4d655 45px 46px)!important;background-position:0 12px!important}.ena p{--lh:46px!important;font-size:29px!important}.ft .to{font-size:31px!important}}
 /* flip cards: no 'turn back' label; opening another card turns the last one back */
 .fcb .fct{display:none!important}.fcb{padding-bottom:16px!important}
 @media (max-width:979px){.edgeT{width:20px;opacity:.5}.edgeT.r{right:0}}
