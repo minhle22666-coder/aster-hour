@@ -95,6 +95,11 @@ const BOOK_CSS = `
 .note{background-image:repeating-linear-gradient(180deg,transparent 0 49px,#b7c4d655 49px 50px)!important;background-position:0 6px!important}
 .ena p{--lh:50px!important;font-size:33px!important}
 @media (max-width:979px){.note .nb p{font-size:31px!important;line-height:46px!important}.note{background-image:repeating-linear-gradient(180deg,transparent 0 45px,#b7c4d655 45px 46px)!important;background-position:0 12px!important}.ena p{--lh:46px!important;font-size:29px!important}.ft .to{font-size:31px!important}}
+/* contents: a round picture per chapter */
+.toc .ti.ah-pic{width:52px;height:52px;border-radius:50%;overflow:hidden;opacity:1;padding:2px;background:linear-gradient(135deg,#e8cf97,#a8843f);box-shadow:0 3px 10px rgba(60,40,10,.22);transition:transform .3s,box-shadow .3s}
+.toc .ti.ah-pic img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;border:2px solid #fbf6ea}
+.toc button:hover .ti.ah-pic{transform:scale(1.08);box-shadow:0 6px 16px rgba(60,40,10,.3)}
+@media (max-width:979px){.toc .ti.ah-pic{width:44px;height:44px}}
 /* keeper: chapter pictures can be swapped with one click */
 .ah-keeper .opener .theme{cursor:pointer;transition:box-shadow .3s,transform .3s}
 .ah-keeper .opener .theme:hover{box-shadow:0 0 0 2px #c9a96e,0 10px 26px rgba(40,30,10,.25);transform:translateY(-2px)}
@@ -114,7 +119,10 @@ const BOOK_JS = `(function(){
   (function(){
     var art=window.__ahArt||{},keyOf={};
     document.querySelectorAll('.chap[data-i]').forEach(function(c){keyOf[c.dataset.i]=c.dataset.key||('i'+c.dataset.i);});
-    function apply(){document.querySelectorAll('.opener[data-i] .theme img').forEach(function(im){var k=keyOf[im.closest('.opener').dataset.i];if(k&&art[k]&&im.getAttribute('src')!==art[k]){im.src=art[k];im.parentNode.style.display='';}});}
+    var own={};document.querySelectorAll('.chap[data-i] .opener .theme img').forEach(function(im){own[im.closest('.chap').dataset.i]=im.getAttribute('src');});
+    function apply(){document.querySelectorAll('.opener[data-i] .theme img').forEach(function(im){var k=keyOf[im.closest('.opener').dataset.i];if(k&&art[k]&&im.getAttribute('src')!==art[k]){im.src=art[k];im.parentNode.style.display='';}});
+      /* the contents list shows each chapter's picture in place of its icon */
+      document.querySelectorAll('.toc button[data-go] .ti').forEach(function(ti){var i=ti.closest('button').dataset.go,src=art[keyOf[i]]||own[i];if(!src)return;var im=ti.querySelector('img');if(im&&im.getAttribute('src')===src)return;ti.innerHTML='';im=document.createElement('img');im.alt='';im.src=src;ti.appendChild(im);ti.classList.add('ah-pic');});}
     apply();new MutationObserver(apply).observe(document.body,{childList:true,subtree:true});
     window.addEventListener('message',function(e){var m=e.data||{};
       if(m.type==='aster:art-busy')document.querySelectorAll('.opener .theme').forEach(function(t){if(keyOf[t.closest('.opener').dataset.i]===m.key)t.classList.add('ah-busy');});
