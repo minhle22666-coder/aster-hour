@@ -142,7 +142,7 @@ async function reports(body) {
     try {
       const { data: row, error } = await sb.from('reports').insert({ kind: f.kind.value, owner_id: f.owner.value, partner_id: conn ? f.partner.value : null, relation: conn ? f.relation.value : null, title: f.title.value.trim() || file.name.replace(/\.html?$/i, ''), lang: 'vi', status: f.status.value }).select().single();
       if (error) throw error;
-      await uploadHtml(row.id, file, setP);
+      try { await uploadHtml(row.id, file, setP); } catch (upErr) { await sb.from('reports').delete().eq('id', row.id); throw upErr; }
       // a new book replaces the older one for the same person (or the same pair)
       let q = sb.from('reports').select('id,storage_path').eq('kind', row.kind).eq('owner_id', row.owner_id).neq('id', row.id);
       q = row.partner_id ? q.eq('partner_id', row.partner_id) : q.is('partner_id', null);

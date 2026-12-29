@@ -113,6 +113,7 @@ export async function openReader(id) {
 
   iframe = root.querySelector('iframe');
   try {
+    if (!r.storage_path) throw new Error(getLang() === 'vi' ? 'Sách này chưa có file. Hãy tải lại file trong Keeper’s Desk.' : 'This book has no file yet. Please upload it again in the Keeper’s Desk.');
     let html = bookCache.get(r.id);
     if (!html) { const { data: blob, error: e2 } = await sb.storage.from('reports').download(r.storage_path); if (e2) throw e2; html = await blob.text(); bookCache.set(r.id, html); }
     // books keep their own place; remember which key, and clear it when the reader asked to start over
