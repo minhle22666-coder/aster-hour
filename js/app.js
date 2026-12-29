@@ -152,7 +152,7 @@ function renderOnline() {
   const shown = all.slice(0, 5), more = all.length - shown.length;
   const ago = (ts) => { const m = Math.floor((now - ts) / 60000); return m < 1 ? (vi ? 'vừa xong' : 'just now') : vi ? `${m} phút trước` : `${m} min${m > 1 ? 's' : ''} ago`; };
   dock.innerHTML = shown.map(x => `<a class="on-chip${x.live ? '' : ' away'}" href="${x.p.can_view ? '#/profile/' + x.p.id : '#/connections'}" title="${esc(nameOf(x.p))}">
-      <i class="live"></i><span class="nm">${esc(shortName(x.p))}</span><span class="st">${x.live ? 'online' : ago(x.ts)}</span></a>`).join('')
+      <i class="live"></i><span class="avatar xs">${avIn(x.p)}</span><span class="nm">${esc(shortName(x.p))}</span><span class="st">${x.live ? 'online' : ago(x.ts)}</span></a>`).join('')
     + (more > 0 ? `<span class="on-chip more">+${more}</span>` : '');
 }
 setInterval(renderOnline, 60000);

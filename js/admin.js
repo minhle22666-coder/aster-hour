@@ -1,5 +1,5 @@
 // Keeper's Desk — accounts, reports, relationships, profile data & charts.
-import { sb, rpc, signedUrl } from './sb.js';
+import { sb, rpc, signedUrl, SUPABASE_KEY } from './sb.js';
 import { t, getLang } from './i18n.js';
 import * as I from './icons.js';
 import { esc, $, $$, initials, toast, fail, modal, timeAgo } from './ui.js';
@@ -135,10 +135,14 @@ async function reports(body) {
     const conn = f.kind.value === 'connection';
     if (conn && (!f.partner.value || f.partner.value === f.owner.value)) return toast(t('partner') + '?', true);
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+    const vi = getLang() === 'vi', label = btn.innerHTML;
+    btn.classList.add('up-busy'); btn.style.setProperty('--p', '0%');
+    btn.innerHTML = `<span class="up-fill"></span><span class="up-txt">${vi ? 'Đang tải lên' : 'Uploading'} <b>0%</b></span>`;
+    const setP = (p) => { const v = Math.round(p * 100); btn.style.setProperty('--p', v + '%'); const b = btn.querySelector('b'); if (b) b.textContent = v + '%'; };
     try {
       const { data: row, error } = await sb.from('reports').insert({ kind: f.kind.value, owner_id: f.owner.value, partner_id: conn ? f.partner.value : null, relation: conn ? f.relation.value : null, title: f.title.value.trim() || file.name.replace(/\.html?$/i, ''), lang: 'vi', status: f.status.value }).select().single();
       if (error) throw error;
-      await uploadHtml(row.id, file);
+      await uploadHtml(row.id, file, setP);
       // a new book replaces the older one for the same person (or the same pair)
       let q = sb.from('reports').select('id,storage_path').eq('kind', row.kind).eq('owner_id', row.owner_id).neq('id', row.id);
       q = row.partner_id ? q.eq('partner_id', row.partner_id) : q.is('partner_id', null);
@@ -147,8 +151,10 @@ async function reports(body) {
         const paths = olds.map(o => o.storage_path).filter(Boolean); if (paths.length) await sb.storage.from('reports').remove(paths);
         await sb.from('reports').delete().in('id', olds.map(o => o.id));
       }
-      toast(t('saved')); renderAdmin(page, 'reports');
-    } catch (err) { fail(err); btn.disabled = false; }
+      btn.classList.remove('up-busy'); btn.classList.add('up-done'); btn.innerHTML = `${I.icon.check || '✓'} ${vi ? 'Đã đăng' : 'Published'}`;
+      toast(vi ? `Đã đăng “${row.title}”` : `“${row.title}” is live`);
+      setTimeout(async () => { await renderAdmin(page, 'reports'); const tr = page.querySelector(`tr[data-id="${row.id}"]`); tr?.classList.add('fresh'); tr?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 650);
+    } catch (err) { fail(err); btn.disabled = false; btn.classList.remove('up-busy'); btn.innerHTML = label; }
   });
 
   for (const el of $$('.mini-charts', body)) for (const p of JSON.parse(el.dataset.charts)) { const u = await signedUrl('charts', p); if (u) el.insertAdjacentHTML('beforeend', `<img src="${esc(u)}" alt="">`); }
@@ -156,7 +162,7 @@ async function reports(body) {
   $$('[data-act]', body).forEach(b => {
     const r = list.find(x => x.id === b.closest('tr')?.dataset.id); if (!r) return;
     const act = b.dataset.act;
-    if (act === 'replace') b.addEventListener('change', async () => { try { await uploadHtml(r.id, b.files[0]); toast(t('saved')); renderAdmin(page, 'reports'); } catch (e) { fail(e); } });
+    if (act === 'replace') b.addEventListener('change', async () => { const lab = b.closest('label') || b.parentElement; lab?.classList.add('up-busy'); try { await uploadHtml(r.id, b.files[0], (p) => lab?.style.setProperty('--p', Math.round(p * 100) + '%')); toast(t('saved')); await renderAdmin(page, 'reports'); page.querySelector(`tr[data-id="${r.id}"]`)?.classList.add('fresh'); } catch (e) { fail(e); lab?.classList.remove('up-busy'); } });
     if (act === 'charts') b.addEventListener('change', async () => {
       try {
         const paths = [...(r.chart_paths || [])];
@@ -176,10 +182,30 @@ async function reports(body) {
   });
 }
 const safe = (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.\-]+/g, '_').slice(-80);
-async function uploadHtml(id, file) {
+async function uploadHtml(id, file, onProgress) {
   const path = `${id}.html`;
-  const { error } = await sb.storage.from('reports').upload(path, file, { upsert: true, contentType: 'text/html;charset=utf-8', cacheControl: '0' });
-  if (error) throw error;
+  // a signed upload lets us watch the bytes go, so the button can show real progress
+  let done = false;
+  try {
+    const { data: su, error: se } = await sb.storage.from('reports').createSignedUploadUrl(path, { upsert: true });
+    if (se) throw se;
+    const { data: { session } } = await sb.auth.getSession();
+    await new Promise((res, rej) => {
+      const x = new XMLHttpRequest(); x.open('PUT', su.signedUrl);
+      x.setRequestHeader('x-upsert', 'true'); x.setRequestHeader('apikey', SUPABASE_KEY);
+      if (session?.access_token) x.setRequestHeader('authorization', 'Bearer ' + session.access_token);
+      x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+      x.onload = () => (x.status < 300 ? res() : rej(new Error(x.responseText || ('HTTP ' + x.status))));
+      x.onerror = () => rej(new Error('network'));
+      const fd = new FormData(); fd.append('cacheControl', '0'); fd.append('', new Blob([file], { type: 'text/html;charset=utf-8' }), file.name); x.send(fd);
+    });
+    done = true;
+  } catch (e) { console.warn('signed upload fell back', e); }
+  if (!done) {
+    const { error } = await sb.storage.from('reports').upload(path, file, { upsert: true, contentType: 'text/html;charset=utf-8', cacheControl: '0' });
+    if (error) throw error;
+  }
+  onProgress?.(1);
   const { error: e2 } = await sb.from('reports').update({ storage_path: path, updated_at: new Date().toISOString() }).eq('id', id);
   if (e2) throw e2;
 }

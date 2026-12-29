@@ -1155,3 +1155,20 @@ select.input:invalid, select.input option[value=""] { color: var(--mute); }
 .file-pick:hover .fp-btn { background: rgba(216,191,148,.1); }
 @media (max-width: 760px) { .conn .row { grid-template-columns: 1fr; } }
 .pchip .avatar.xs, .who .avatar.xs { display: inline-grid; place-items: center; line-height: 1; padding: 0; }
+
+/* v17: online rows with portraits; upload that shows its progress and its success */
+#onlineDock { grid-template-columns: auto auto auto auto; column-gap: 8px; row-gap: 6px; }
+#onlineDock .on-chip .avatar.xs { width: 22px; height: 22px; font-size: 9px; display: inline-grid; place-items: center; border-width: 1px; box-shadow: none; position: static; overflow: hidden; }
+#onlineDock .on-chip.away .avatar.xs { opacity: .7; filter: grayscale(.4); }
+.btn.up-busy { position: relative; overflow: hidden; pointer-events: none; min-width: 190px; }
+.btn.up-busy .up-fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p, 0%); background: linear-gradient(90deg, rgba(255,170,90,.15), rgba(255,200,130,.45)); transition: width .25s linear; }
+.btn.up-busy .up-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,240,210,.35), transparent); background-size: 60px 100%; animation: upShine 1s linear infinite; }
+@keyframes upShine { from { background-position: -60px 0; } to { background-position: 260px 0; } }
+.btn.up-busy .up-txt { position: relative; }
+.btn.up-busy .up-txt b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.btn.up-done { pointer-events: none; color: #0b1020 !important; background: linear-gradient(135deg, #ffe2b0, #ffb866) !important; box-shadow: 0 0 0 1px #ffd59a, 0 0 26px rgba(255,170,90,.6) !important; animation: upPop .5s cubic-bezier(.3,1.6,.5,1); }
+@keyframes upPop { 0% { transform: scale(.94); } 60% { transform: scale(1.05); } 100% { transform: scale(1); } }
+tr.fresh td { animation: rowGlow 2.4s ease-out; }
+@keyframes rowGlow { 0% { background: rgba(255,190,110,.22); } 100% { background: transparent; } }
+label.up-busy { position: relative; overflow: hidden; pointer-events: none; }
+label.up-busy::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p, 0%); background: linear-gradient(90deg, #ffb866, #ffe2b0); transition: width .25s linear; }
