@@ -403,7 +403,7 @@ async function renderConnections(tab) {
     body = `<div class="constellation">
       <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none">${nodes.map(nd => `<line x1="50" y1="50" x2="${nd.x}" y2="${nd.y}" stroke="rgba(216,191,148,.45)" stroke-width=".15" stroke-dasharray=".6 .8" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
       <button class="node me" style="left:50%;top:50%" type="button"><span class="avatar">${avIn(me)}</span><span>${t('you')}</span></button>
-      ${nodes.map(nd => `<button class="node" type="button" data-go="${nd.p.id}" style="left:${nd.x}%;top:${nd.y}%"><span class="avatar ghost">${avIn(nd.p)}</span><span>${esc(nameOf(nd.p))}</span></button>`).join('')}
+      ${nodes.map(nd => `<button class="node" type="button" data-go="${nd.p.id}" style="left:${nd.x}%;top:${nd.y}%"><span class="avatar ghost">${avIn(nd.p)}</span><span>${esc(shortName(nd.p))}</span></button>`).join('')}
     </div>
     <div class="conn-grid">${list.map(({ p, rel }) => {
       const r = pairReport(p.id);

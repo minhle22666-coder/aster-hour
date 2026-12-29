@@ -33,9 +33,19 @@ const BOOK_CSS = `
 .lwrap .l-title:after{content:"";display:block;width:120px;height:14px;margin:12px 0 4px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14' viewBox='0 0 120 14'%3E%3Cg stroke='%23a8843f' fill='none' stroke-width='.8'%3E%3Cpath d='M2 7 H46'/%3E%3Cpath d='M74 7 H118'/%3E%3Cpath d='M46 7 C52 1 56 1 60 7 C64 1 68 1 74 7'/%3E%3Cpath d='M46 7 C52 13 56 13 60 7 C64 13 68 13 74 7'/%3E%3C/g%3E%3Ccircle cx='60' cy='7' r='1.6' fill='%23a8843f'/%3E%3C/svg%3E") center/contain no-repeat}
 .lwrap .lcontent{padding:58px 52px 38px!important}
 .lwrap .lcontent p:not(.l-to):not(.l-sign):not(.l-last){text-align:justify;text-justify:inter-word;hyphens:auto;-webkit-hyphens:auto}
-.lwrap .l-to>span:nth-child(3),.lwrap .l-to>span:nth-child(4){font:46px/1 var(--hand);font-style:normal;color:var(--navy);margin-left:6px;vertical-align:-8px}
-.lwrap .l-last{font:31px/1.3 var(--hand)!important;margin-top:8px}
-@media (max-width:560px){.lwrap .lcontent{padding:48px 34px 30px!important}.lwrap .lcontent:after{inset:6px;background-size:56px,56px,56px,56px}}
+.lwrap .l-to{font:42px/1.15 var(--hand)!important;font-style:normal!important;color:var(--navy)!important;margin-bottom:6px!important}
+.lwrap .l-to>span{font:inherit;vertical-align:baseline}
+.lwrap .l-last{font:37px/1.25 var(--hand)!important;margin-top:8px}
+.lwrap .cta{position:relative;overflow:hidden;border-radius:2px;transition:transform .35s cubic-bezier(.3,.7,.3,1),box-shadow .35s,background .35s,letter-spacing .35s!important;box-shadow:0 6px 16px rgba(19,28,48,.25)}
+.lwrap .cta:before{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,236,200,.35),transparent);animation:ctaSheen 3.6s ease-in-out infinite}
+@keyframes ctaSheen{0%,60%{left:-60%}90%,100%{left:130%}}
+.lwrap .cta:hover{transform:translateY(-2px);background:#22314f!important;box-shadow:0 10px 24px rgba(19,28,48,.35),0 0 0 1px rgba(201,169,110,.6) inset;letter-spacing:.24em}
+.lwrap .cta:active{transform:translateY(0) scale(.97);box-shadow:0 3px 8px rgba(19,28,48,.3)}
+.lwrap .cta:after{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:rgba(255,226,170,.55);opacity:0;pointer-events:none}
+.lwrap .cta.go{background:#2b3c5e!important;box-shadow:0 0 0 1px #c9a96e inset,0 0 26px rgba(201,169,110,.55)}
+.lwrap .cta.go:after{animation:ctaRing .7s ease-out forwards}
+@keyframes ctaRing{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(28)}}
+@media (max-width:560px){.lwrap .l-to{font-size:36px!important}.lwrap .l-last{font-size:32px!important}.lwrap .lcontent{padding:48px 34px 30px!important}.lwrap .lcontent:after{inset:6px;background-size:56px,56px,56px,56px}}
 /* before the letter is opened, no line of it peeks over the fold */
 .letter:not(.o1):not(.o2) .lcontent>*{visibility:hidden}
 /* wax seal: deep burgundy, pressed monogram */
@@ -52,6 +62,7 @@ const BOOK_JS = `(function(){
   if(bar&&sr){bar.insertBefore(sr,lang||null);}
   document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('.fc');if(!c)return;document.querySelectorAll('.fc.on').forEach(function(x){if(x!==c){x.classList.remove('on');x.setAttribute('aria-pressed','false');}});},true);
   var se=document.getElementById('seal');if(se){var o='';try{o=parent.location.origin;}catch(e){}se.innerHTML='<img src="'+o+'/assets/seal.webp" alt="" draggable="false">';}
+  var ct=document.getElementById('cta');if(ct)ct.addEventListener('click',function(){ct.classList.remove('go');void ct.offsetWidth;ct.classList.add('go');},true);
   if(window.__ahAuto){var cb=document.querySelector('.cbook');if(cb)setTimeout(function(){cb.click();},350);}
   var bk=document.querySelector('.book'),cp=document.getElementById('cPrev'),cn=document.getElementById('cNext');
   if(!bk||!cp||!cn)return;

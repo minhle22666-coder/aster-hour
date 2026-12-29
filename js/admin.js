@@ -3,10 +3,14 @@ import { sb, rpc, signedUrl } from './sb.js';
 import { t, getLang } from './i18n.js';
 import * as I from './icons.js';
 import { esc, $, $$, initials, toast, fail, modal, timeAgo } from './ui.js';
-import { state, refreshPeople, nameOf, person, relationWith } from './app.js';
+import { state, refreshPeople, nameOf, person, relationWith, avIn } from './app.js';
 
 let page, tab = 'accounts';
 const isOnline = (p) => state.online.has(p.id) || (p.last_seen && Date.now() - new Date(p.last_seen).getTime() < 150000);
+// a small portrait beside a name, so everyone is recognisable at a glance
+const who = (p, cls = '') => p ? `<span class="who ${cls}"><span class="avatar xs">${avIn(p)}</span><span>${esc(nameOf(p))}</span></span>` : '—';
+const pick = (label) => `<option value="" selected disabled>${label}</option>`;
+const choose = () => getLang() === 'vi' ? 'Chọn một người…' : 'Choose a person…';
 const opts = (sel, withNone) => (withNone ? `<option value="">—</option>` : '') + state.people.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(nameOf(p))}</option>`).join('');
 
 export async function renderAdmin(el, which) {
@@ -33,7 +37,7 @@ function accounts(body) {
     <div class="card scroll-x"><table class="tbl"><thead><tr><th></th><th>${t('name')}</th><th>${t('groups')}</th><th>${t('email')}</th><th>${t('lastSeen')}</th><th>${t('actions')}</th></tr></thead>
     <tbody>${rows.map(p => `<tr data-id="${p.id}">
       <td><span class="dot ${isOnline(p) ? 'on' : ''}" data-dot="${p.id}" title="${isOnline(p) ? t('online') : t('offline')}"></span></td>
-      <td><div class="nm">${esc(nameOf(p))}</div><div class="sub">${esc(p.username)}${p.aliases?.length ? ' · ' + esc(p.aliases.join(', ')) : ''}</div></td>
+      <td><div class="nm">${who(p)}</div><div class="sub" style="padding-left:40px">${esc(p.username)}${p.aliases?.length ? ' · ' + esc(p.aliases.join(', ')) : ''}</div></td>
       <td>${p.role === 'admin' ? `<span class="chip admin">${t('admin')}</span>` : ''}${(p.groups || []).map(g => `<span class="chip ${g.kind}">${t(g.kind)}</span>`).join('')}</td>
       <td class="sub">${esc(p.contact_email || '—')}</td>
       <td class="sub" data-seen="${p.id}">${isOnline(p) ? `<span class="gold">${t('online')}</span>` : timeAgo(p.last_seen, lang)}</td>
@@ -105,12 +109,12 @@ async function reports(body) {
         <label class="conn-only" hidden>${t('tabRelations')}<select class="input" name="relation"><option value="family">${t('family')}</option><option value="friend">${t('friend')}</option><option value="lover">${t('lover')}</option></select></label>
         <label>${t('title')}<input class="input" name="title"></label>
         <label>${t('status')}<select class="input" name="status"><option value="published">${t('published')}</option><option value="draft">${t('draft')}</option></select></label>
-        <label>${t('file')}<input class="input" type="file" name="file" accept=".html,.htm,text/html" required></label>
+        <label>${t('file')}<span class="file-pick"><input type="file" name="file" accept=".html,.htm,text/html" required><span class="fp-btn">${I.icon.upload} ${getLang() === 'vi' ? 'Chọn file' : 'Choose file'}</span><span class="fp-name">${getLang() === 'vi' ? 'Chưa chọn file' : 'No file yet'}</span></span></label>
         <div><button class="btn btn-sm btn-gold" type="submit">${I.icon.upload} ${t('upload')}</button></div>
       </form></div>
     <div class="card scroll-x">${list.length ? `<table class="tbl"><thead><tr><th>${t('title')}</th><th>${t('reportKind')}</th><th>${t('status')}</th><th>${t('charts')}</th><th>${t('actions')}</th></tr></thead><tbody>
       ${list.map(r => `<tr data-id="${r.id}">
-        <td><div class="nm">${esc(r.title || '—')}</div><div class="sub">${esc(nameOf(person(r.owner_id)))}${r.partner_id ? ' & ' + esc(nameOf(person(r.partner_id))) : ''} · ${new Date(r.updated_at).toLocaleDateString()}</div></td>
+        <td><div class="nm">${esc(r.title || '—')}</div><div class="sub who-row">${who(person(r.owner_id))}${r.partner_id ? ' <span class="amp">&amp;</span> ' + who(person(r.partner_id)) : ''} <span>· ${new Date(r.updated_at).toLocaleDateString()}</span></div></td>
         <td>${r.kind === 'archive' ? `<span class="chip">Archive</span>` : `<span class="chip ${r.relation}">${t(r.relation || 'friend')}</span>`}</td>
         <td><button class="chip" data-act="status" style="cursor:pointer">${r.status === 'published' ? t('published') : t('draft')}</button></td>
         <td><div class="mini-charts" data-charts='${esc(JSON.stringify(r.chart_paths || []))}'></div></td>
@@ -120,6 +124,7 @@ async function reports(body) {
           ${r.kind === 'connection' ? `<label class="btn btn-sm">${t('addCharts')}<input type="file" accept="image/*" multiple data-act="charts" hidden></label>` : ''}
           <button class="btn btn-sm" data-act="del" style="color:#f0a99a">${I.icon.trash}</button></div></td></tr>`).join('')}</tbody></table>` : `<div class="empty-state">${I.emblemArchive()}<p>${t('noReports')}</p></div>`}</div>`;
 
+  const fi = body.querySelector('.file-pick input'); fi?.addEventListener('change', () => { const n = fi.files[0]?.name; const nm = body.querySelector('.fp-name'); nm.textContent = n || (getLang() === 'vi' ? 'Chưa chọn file' : 'No file yet'); nm.classList.toggle('has', !!n); });
   const f = $('#upForm', body);
   const syncKind = () => { const c = f.kind.value === 'connection'; $$('.conn-only', f).forEach(l => l.hidden = !c); if (c) syncRel(); };
   const syncRel = () => { const p = person(f.partner.value), o = person(f.owner.value); if (p && o) { const fam = (o.groups || []).some(g => g.kind === 'family' && (p.groups || []).some(x => x.id === g.id)); f.relation.value = fam ? 'family' : 'friend'; } };
@@ -187,10 +192,10 @@ async function relations(body) {
   body.innerHTML = `
     <div class="grp-cols">${groups.map(g => {
       const mem = (gm || []).filter(m => m.group_id === g.id).map(m => person(m.profile_id)).filter(Boolean);
-      return `<div class="card panel" data-g="${g.id}"><h3>${g.kind === 'family' ? I.markFamily() : g.kind === 'friend' ? I.markFriend() : I.markLover()} ${esc(g.name)} <span class="chip ${g.kind}">${t(g.kind)}</span></h3>
-        <div style="margin-bottom:14px">${mem.map(p => `<span class="chip">${esc(nameOf(p))}<button data-rm="${p.id}" aria-label="${t('remove')}">${I.icon.close}</button></span>`).join('') || '<span class="mute">—</span>'}</div>
-        <div style="display:flex;gap:8px"><select class="input" data-add>${state.people.filter(p => !mem.includes(p)).map(p => `<option value="${p.id}">${esc(nameOf(p))}</option>`).join('')}</select>
-        <button class="btn btn-sm" data-addbtn>${I.icon.plus} ${t('addMember')}</button></div></div>`;
+      return `<div class="card panel grp grp-${g.kind}" data-g="${g.id}"><h3><span class="grp-ico">${g.kind === 'family' ? I.markFamily() : g.kind === 'friend' ? I.markFriend() : I.markLover()}</span> ${esc(g.name)} <span class="grp-n">${mem.length}</span></h3>
+        <div class="mem">${mem.map(p => `<span class="chip pchip"><span class="avatar xs">${avIn(p)}</span>${esc(nameOf(p))}<button data-rm="${p.id}" aria-label="${t('remove')}">${I.icon.close}</button></span>`).join('') || '<span class="mute">—</span>'}</div>
+        <div class="add-row"><select class="input" data-add>${pick(choose())}${state.people.filter(p => !mem.includes(p)).map(p => `<option value="${p.id}">${esc(nameOf(p))}</option>`).join('')}</select>
+        <button class="icon-btn" data-addbtn title="${t('addMember')}" aria-label="${t('addMember')}">${I.icon.plus}</button></div></div>`;
     }).join('')}
       <div class="card panel"><h3>${I.icon.plus} ${getLang() === 'vi' ? 'Nhóm mới' : 'New group'}</h3>
         <div class="form-grid"><label>${t('name')}<input class="input" id="ngName"></label>
@@ -198,11 +203,11 @@ async function relations(body) {
         <div><button class="btn btn-sm btn-gold" id="ngGo">${t('create')}</button></div></div></div>
     </div>
     <div class="card panel" style="margin-top:8px"><h3>${t('grants')}</h3><p class="mute" style="margin-top:-6px;font-size:15px">${t('grantsHint')}</p>
-      <div class="form-grid" style="margin-bottom:16px"><label>${t('viewer')}<select class="input" id="gV">${opts()}</select></label>
-        <label>${t('target')}<select class="input" id="gT">${opts()}</select></label>
+      <div class="form-grid" style="margin-bottom:16px"><label>${t('viewer')}<select class="input" id="gV">${pick(choose())}${opts()}</select></label>
+        <label>${t('target')}<select class="input" id="gT">${pick(choose())}${opts()}</select></label>
         <label class="check" style="text-transform:none;letter-spacing:0;font-size:15px"><input type="checkbox" id="gBoth" checked> ${getLang() === 'vi' ? 'Cả hai chiều' : 'Both ways'}</label>
         <div><button class="btn btn-sm btn-gold" id="gGo">${t('grant')}</button></div></div>
-      <table class="tbl"><tbody>${(grants || []).map(g => `<tr><td class="nm">${esc(nameOf(person(g.viewer_id)))}</td><td class="gold">${I.icon.arrow}</td><td class="nm">${esc(nameOf(person(g.target_id)))}</td>
+      <table class="tbl"><tbody>${(grants || []).map(g => `<tr><td class="nm">${who(person(g.viewer_id))}</td><td class="gold">${I.icon.arrow}</td><td class="nm">${who(person(g.target_id))}</td>
         <td style="text-align:right"><button class="btn btn-sm" data-ungrant="${g.viewer_id}|${g.target_id}">${t('remove')}</button></td></tr>`).join('') || `<tr><td class="mute">—</td></tr>`}</tbody></table></div>`;
 
   $$('[data-g]', body).forEach(card => {
@@ -212,7 +217,7 @@ async function relations(body) {
   });
   $('#ngGo', body).addEventListener('click', async () => { const n = $('#ngName', body).value.trim(); if (!n) return; const { error } = await sb.from('groups').insert({ name: n, kind: $('#ngKind', body).value }); if (error) return fail(error); renderAdmin(page, 'relations'); });
   $('#gGo', body).addEventListener('click', async () => {
-    const v = $('#gV', body).value, tg = $('#gT', body).value; if (v === tg) return;
+    const v = $('#gV', body).value, tg = $('#gT', body).value; if (!v || !tg || v === tg) return;
     const rows = [{ viewer_id: v, target_id: tg }]; if ($('#gBoth', body).checked) rows.push({ viewer_id: tg, target_id: v });
     const { error } = await sb.from('view_grants').upsert(rows, { onConflict: 'viewer_id,target_id', ignoreDuplicates: true }); if (error) return fail(error);
     toast(t('saved')); renderAdmin(page, 'relations');
@@ -227,7 +232,7 @@ async function profiles(body) {
   const s = p.summary || {}; const a = s.astrology || {}, n = s.numerology || {}, v = s.tuvi || {};
   const inp = (name, label, val, type = 'text') => `<label>${label}<input class="input" name="${name}" type="${type}" value="${esc(val ?? '')}"></label>`;
   body.innerHTML = `
-    <div style="display:flex;gap:12px;align-items:center;margin-bottom:18px"><span class="avatar">${esc(initials(nameOf(p)))}</span>
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:18px"><span class="avatar">${avIn(p)}</span>
       <select class="input" id="pSel" style="max-width:320px">${opts(p.id)}</select>
       <a class="btn btn-sm" href="#/profile/${p.id}">${t('preview')}</a></div>
     <form id="pForm">
