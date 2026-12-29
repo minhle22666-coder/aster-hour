@@ -15,29 +15,76 @@ async function loadChapterArt() {
     return out;
   } catch (e) { console.warn(e); return {}; }
 }
-// the keeper clicks a chapter picture inside any book: choose an image, and every Archive shows it
-window.addEventListener('message', async (ev) => {
+// the keeper clicks a chapter picture inside any book: frame it (drag, zoom), or pick another, and every Archive shows it
+window.addEventListener('message', (ev) => {
   const m = ev.data; if (!m || m.type !== 'aster:art' || !isAdmin()) return;
   const frame = document.querySelector('.reader iframe'); if (!frame || ev.source !== frame.contentWindow) return;
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-  inp.onchange = async () => {
-    const f = inp.files[0]; if (!f) return;
-    const vi = getLang() === 'vi';
+  openCropper(m.key, m.src, frame);
+});
+
+export function openCropper(key, src, frame) {
+  const vi = getLang() === 'vi', W = 1200, H = 900; // the chapter frame is 4:3
+  const ov = document.createElement('div'); ov.className = 'crop-modal';
+  ov.innerHTML = `<div class="crop-panel glass" role="dialog" aria-modal="true">
+    <div class="eyebrow">${vi ? 'Ảnh chương' : 'Chapter picture'}</div>
+    <h3>${vi ? 'Kéo để căn, cuộn hoặc kéo thanh để phóng to' : 'Drag to place, scroll or slide to zoom'}</h3>
+    <div class="crop-frame"><img alt="" draggable="false"><div class="crop-grid"></div></div>
+    <div class="crop-zoom"><span>−</span><input type="range" min="1" max="4" step="0.01" value="1"><span>+</span></div>
+    <div class="crop-actions">
+      <button type="button" class="btn btn-quiet" data-pick>${I.icon.upload} ${vi ? 'Chọn ảnh khác' : 'Choose another'}</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn btn-quiet" data-cancel>${vi ? 'Huỷ' : 'Cancel'}</button>
+      <button type="button" class="btn btn-lux" data-save><span>${vi ? 'Lưu ảnh' : 'Save'}</span></button>
+    </div></div>`;
+  document.body.appendChild(ov);
+  const box = ov.querySelector('.crop-frame'), img = ov.querySelector('img'), zr = ov.querySelector('input[type=range]');
+  let nw = 0, nh = 0, base = 1, z = 1, x = 0, y = 0, fileBlob = null;
+  const fw = () => box.clientWidth, fh = () => box.clientHeight;
+  const clamp = () => { const s = base * z, w = nw * s, h = nh * s; x = Math.min(0, Math.max(fw() - w, x)); y = Math.min(0, Math.max(fh() - h, y)); };
+  const draw = () => { clamp(); const s = base * z; img.style.width = nw * s + 'px'; img.style.height = nh * s + 'px'; img.style.transform = `translate(${x}px,${y}px)`; };
+  const zoomAt = (nz, cx, cy) => { nz = Math.max(1, Math.min(4, nz)); const s0 = base * z, s1 = base * nz; x = cx - (cx - x) * s1 / s0; y = cy - (cy - y) * s1 / s0; z = nz; zr.value = z; draw(); };
+  const load = (url, cors) => new Promise((res, rej) => { img.onload = () => { nw = img.naturalWidth; nh = img.naturalHeight; base = Math.max(fw() / nw, fh() / nh); z = 1; zr.value = 1; x = (fw() - nw * base) / 2; y = (fh() - nh * base) / 2; draw(); res(); }; img.onerror = rej; if (cors) img.crossOrigin = 'anonymous'; else img.removeAttribute('crossorigin'); img.src = url; });
+  if (src) load(src, /^https?:/.test(src)).catch(() => {});
+  // drag with a mouse or a finger; two fingers pinch
+  const pts = new Map(); let pinch0 = 0, z0 = 1;
+  box.addEventListener('pointerdown', (e) => { box.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); z0 = z; } });
+  box.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { const [a, b] = [...pts.values()], r = box.getBoundingClientRect(); zoomAt(z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); }
+    else { x += e.clientX - prev[0]; y += e.clientY - prev[1]; draw(); }
+  });
+  const up = (e) => pts.delete(e.pointerId); box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+  box.addEventListener('wheel', (e) => { e.preventDefault(); const r = box.getBoundingClientRect(); zoomAt(z * Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  zr.addEventListener('input', () => zoomAt(+zr.value, fw() / 2, fh() / 2));
+  ov.querySelector('[data-pick]').onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { const f = inp.files[0]; if (!f) return; fileBlob = f; load(URL.createObjectURL(f), false); }; inp.click(); };
+  const close = () => ov.remove();
+  ov.querySelector('[data-cancel]').onclick = close;
+  ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+  if (!src) ov.querySelector('[data-pick]').click();
+  ov.querySelector('[data-save]').onclick = async () => {
+    if (!nw) return;
+    const btn = ov.querySelector('[data-save]'); btn.disabled = true; btn.classList.add('is-loading');
     try {
-      frame.contentWindow.postMessage({ type: 'aster:art-busy', key: m.key }, '*');
-      const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
-      const path = `${m.key}-${Date.now()}.${ext}`;
-      const { error } = await sb.storage.from('art').upload(path, f, { contentType: f.type || 'image/jpeg', cacheControl: '31536000' }); if (error) throw error;
-      const { data: old } = await sb.from('chapter_art').select('path').eq('key', m.key).maybeSingle();
-      const { error: e2 } = await sb.from('chapter_art').upsert({ key: m.key, path, updated_at: new Date().toISOString() }); if (e2) throw e2;
+      // paint exactly what the frame shows, at full size
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), k = W / fw(), s = base * z;
+      g.imageSmoothingQuality = 'high'; g.drawImage(img, x * k, y * k, nw * s * k, nh * s * k);
+      const blob = await new Promise((res) => c.toBlob(res, 'image/webp', 0.9));
+      if (!blob) throw new Error('canvas');
+      frame.contentWindow.postMessage({ type: 'aster:art-busy', key }, '*'); close();
+      const path = `${key}-${Date.now()}.webp`;
+      const { error } = await sb.storage.from('art').upload(path, blob, { contentType: 'image/webp', cacheControl: '31536000' }); if (error) throw error;
+      const { data: old } = await sb.from('chapter_art').select('path').eq('key', key).maybeSingle();
+      const { error: e2 } = await sb.from('chapter_art').upsert({ key, path, updated_at: new Date().toISOString() }); if (e2) throw e2;
       if (old?.path && old.path !== path) sb.storage.from('art').remove([old.path]);
       const { data: su } = await sb.storage.from('art').createSignedUrl(path, 60 * 60 * 12);
-      frame.contentWindow.postMessage({ type: 'aster:art-set', key: m.key, url: su?.signedUrl }, '*');
+      frame.contentWindow.postMessage({ type: 'aster:art-set', key, url: su?.signedUrl }, '*');
       toast(vi ? 'Đã đổi ảnh chương cho mọi cuốn sách' : 'Chapter picture changed in every book');
-    } catch (e) { frame.contentWindow.postMessage({ type: 'aster:art-set', key: m.key }, '*'); fail(e); }
+    } catch (e) {
+      frame.contentWindow.postMessage({ type: 'aster:art-set', key }, '*'); btn.disabled = false; btn.classList.remove('is-loading');
+      fail(e.message === 'canvas' || /tainted|SecurityError/i.test(String(e)) ? new Error(vi ? 'Không đọc được ảnh hiện tại, hãy chọn ảnh khác.' : 'Could not read the current picture, please choose another.') : e);
+    }
   };
-  inp.click();
-});
+}
 
 // small fixes laid over every book from the same template
 const BOOK_CSS = `
@@ -131,7 +178,7 @@ const BOOK_JS = `(function(){
     document.body.classList.add('ah-keeper');
     function tips(){document.querySelectorAll('.opener .theme').forEach(function(t){if(!t.querySelector('.ah-tip')){var sp=document.createElement('span');sp.className='ah-tip';sp.textContent=window.__ahVi?'Đổi ảnh chương này':'Change this chapter picture';t.appendChild(sp);}});}
     tips();new MutationObserver(tips).observe(document.body,{childList:true,subtree:true});
-    document.addEventListener('click',function(e){if(e.button!==0)return;var t=e.target.closest&&e.target.closest('.opener .theme');if(!t)return;e.preventDefault();e.stopPropagation();var k=keyOf[t.closest('.opener').dataset.i];if(k)parent.postMessage({type:'aster:art',key:k},'*');},true);
+    document.addEventListener('click',function(e){if(e.button!==0)return;var t=e.target.closest&&e.target.closest('.opener .theme');if(!t)return;e.preventDefault();e.stopPropagation();var k=keyOf[t.closest('.opener').dataset.i];var im=t.querySelector('img');if(k)parent.postMessage({type:'aster:art',key:k,src:im?im.getAttribute('src'):''},'*');},true);
   })();
   if(window.__ahAuto){var cb=document.querySelector('.cbook');if(cb)setTimeout(function(){cb.click();},350);}
   var bk=document.querySelector('.book'),cp=document.getElementById('cPrev'),cn=document.getElementById('cNext');
