@@ -284,7 +284,8 @@ function kinRender(box, rows, baseId) {
     <div class="kin-mix">${EKEYS.map((e, i) => `<span class="km" style="flex:${Math.max(v[i], 0.0001)};background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></span>`).join('')}</div>
     <div class="kin-legend">${EKEYS.map((e, i) => `<span><i style="background:${ELG[e][1]}"></i>${vi ? ELVI[e] : e} ${Math.round(v[i] * 100)}%</span>`).join('')}</div>
     ${groups.map(([l, k, xs]) => `<div class="kin-row k-${k}"><h5>${l}</h5><div class="kin-list">${xs.map(chip).join('')}</div></div>`).join('')}
-    <p class="kin-why">${vi ? 'Chạm vào một người để lấy họ làm gốc so sánh. Điểm = mức trùng tỉ lệ bốn nguyên tố; cùng nguyên tố Mặt Trời được cộng thêm, nguyên tố đối nghịch (Lửa–Nước, Đất–Khí) bị trừ bớt.' : 'Tap someone to compare from them. Score = how much the four-element mixes overlap; a Sun in the same element adds a little, opposing elements (fire–water, earth–air) take a little away.'}</p>`;
+    <p class="kin-why">${vi ? 'Chạm vào một người để so sánh từ họ. Điểm đo độ chênh tỉ lệ bốn nguyên tố giữa hai lá số (cùng nguyên tố Mặt Trời được cộng nhẹ, nguyên tố đối nghịch bị trừ nhẹ).' : 'Tap someone to compare from them. The score measures the gap between two charts’ four-element mix (a Sun in the same element adds a little, opposing elements take a little away).'}</p>
+    <p class="kin-note">${vi ? 'Chỉ là giống nhau về nguyên tố cho vui, không nói lên tính cách hay chuyện hợp nhau — người “khác nhất” vẫn có thể là người thân nhất của bạn.' : 'Just a playful match of elements, not of personality or how well you get along — your “most different” may well be your closest friend.'}</p>`;
   box.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { kinRender(box, rows, b.dataset.id); box.classList.remove('kin-flash'); void box.offsetWidth; box.classList.add('kin-flash'); }));
 }
 async function mountKin(page) {

@@ -1443,3 +1443,31 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
   .kin-row { grid-template-columns: 1fr; gap: 4px; padding: 8px 0 4px; }
   .kin-chip { width: 64px; }
 }
+/* v25 — kin rows: label and people on one slim line */
+.kin-row { grid-template-columns: 116px 1fr; gap: 10px; padding: 7px 0; }
+.kin-list { gap: 4px 14px; align-items: center; }
+.kin-chip { width: auto; flex-direction: row; gap: 7px; padding: 3px 8px 3px 3px; border-radius: 999px; }
+.kin-chip .avatar { width: 26px; height: 26px; font-size: 9.5px; }
+.kc-n { font-size: 14px; max-width: 120px; }
+.kc-s { font-size: 12.5px; }
+.kin-mix { margin: 12px 0 6px; height: 6px; }
+.kin-head .avatar { width: 34px; height: 34px; }
+.kin-who b { font-size: 18px; }
+.kin-wrap.glass { padding: 18px 22px 14px; }
+.kin-wrap .kin-note { margin: 4px 0 0; font: italic 12px/1.4 var(--serif, serif); color: rgba(255,214,160,.7); }
+.kin-wrap .kin-note::before { content: '✧ '; }
+@media (max-width: 640px) {
+  .kin-row { grid-template-columns: 74px 1fr; gap: 8px; padding: 6px 0; }
+  .kin-row h5 { font-size: 9.5px; letter-spacing: .1em; line-height: 1.3; }
+  .kin-chip { width: auto; gap: 5px; padding: 2px 6px 2px 2px; }
+  .kin-chip .avatar { width: 24px; height: 24px; }
+  .kc-n { font-size: 13px; max-width: 84px; }
+}
+.kin-row { grid-template-columns: 136px 1fr; }
+.kin-row h5 { white-space: nowrap; }
+@media (max-width: 640px) {
+  .kin-row { grid-template-columns: 70px 1fr; }
+  .kin-row h5 { white-space: normal; }
+  .kin-list { flex-wrap: wrap; overflow: visible; gap: 4px 8px; }
+  .kc-n { max-width: 72px; }
+}
