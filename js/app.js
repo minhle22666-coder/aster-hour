@@ -216,11 +216,10 @@ function shell(active, inner, scene = 'home') {
         <button class="userbtn" type="button" id="userBtn" aria-haspopup="true" aria-label="${t('profile')}"><span class="avatar ring"><span>${avIn(me)}</span></span></button>
         <div class="menu card" id="userMenu">
           <div class="who">${esc(nameOf(me))}<div class="mute" style="font-size:13px;font-family:var(--serif)">${isAdmin() ? t('admin') : t('member')}</div></div>
-          <div class="m-nav">${nav.map(([k, l, ic]) => `<a href="#/${k}" class="${active === k ? 'on' : ''}">${ic} ${l}</a>`).join('')}</div>
-          <a href="#/profile/${me.id}">${I.icon.user} ${t('profile')}</a>
+          <a href="#/profile/${me.id}" class="m-main">${I.icon.user} ${getLang() === 'vi' ? 'Hồ sơ của tôi' : 'My profile'}</a>
           <a href="#/settings">${I.icon.gear} ${t('settings')}</a>
+          <a href="#/people">${I.icon.link} ${getLang() === 'vi' ? 'Hồ sơ bạn bè & người thân' : 'Friends’ profiles'}</a>
           ${isAdmin() ? `<a href="#/admin">${I.icon.desk} ${t('navAdmin')}</a>` : ''}
-          <button type="button" id="pickAva">${I.icon.user} ${getLang() === 'vi' ? 'Đổi ảnh đại diện' : 'Change portrait'}</button>
           <button type="button" id="replay">${I.star4()} ${getLang() === 'vi' ? 'Xem lại đoạn mở đầu' : 'Replay the opening'}</button>
           <button type="button" id="logout">${I.icon.back} ${t('signOut')}</button>
         </div>
@@ -232,7 +231,6 @@ function shell(active, inner, scene = 'home') {
   $('#userBtn').addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('open'); });
   $('#burger').addEventListener('click', () => $('#mainNav').classList.toggle('open'));
   $('#logout').addEventListener('click', signOut);
-  $('#pickAva').addEventListener('click', () => askAvatar(true));
   $('#replay').addEventListener('click', async () => { await playIntro(getLang()); });
   return $('#page');
 }
@@ -423,6 +421,24 @@ async function renderHome() {
   } catch (e) { console.warn(e); }
 }
 
+// everyone you are connected to, grouped like the Connections page, each opening their profile
+function renderPeople() {
+  const vi = getLang() === 'vi', me = state.me;
+  const others = state.people.filter(p => p.id !== me.id);
+  const kinds = [['family', vi ? 'Gia đình' : 'Family', I.markFamily()], ['friend', vi ? 'Bạn bè' : 'Friends', I.markFriend()]];
+  const inKind = (p, k) => (p.groups || []).some(g => g.kind === k);
+  const card = (p) => { const a = (p.summary || {}).astrology || {}, n = (p.summary || {}).numerology || {};
+    return `<a class="pp-card" href="${p.can_view ? '#/profile/' + p.id : '#/connections'}">
+      <span class="avatar">${avIn(p)}</span><span class="pp-nm">${esc(shortName(p))}</span>${shortName(p) !== nameOf(p) ? `<span class="pp-full">${esc(nameOf(p))}</span>` : ''}
+      <span class="pp-tags">${a.sun ? `<span>${zodiacGlyph(a.sun)} ${esc(vi ? ZVI[a.sun] || a.sun : a.sun)}</span>` : ''}${n.life_path != null ? `<span>✧ ${n.life_path}</span>` : ''}</span>
+      ${p.can_view ? '' : `<span class="pp-lock">${vi ? 'Chưa được chia sẻ' : 'Not shared'}</span>`}</a>`; };
+  const groups = kinds.map(([k, l, ic]) => { const ps = others.filter(p => inKind(p, k)); return ps.length ? `<section class="pp-group pp-${k}"><h3><span class="grp-ico">${ic}</span>${l}<span class="grp-n">${ps.length}</span></h3><div class="pp-grid">${ps.map(card).join('')}</div></section>` : ''; }).join('');
+  const rest = others.filter(p => !kinds.some(([k]) => inKind(p, k)));
+  shell('connections', `<div class="page-head"><div class="eyebrow">${vi ? 'Những người của bạn' : 'Your people'}</div><h1>${vi ? 'Hồ sơ bạn bè & người thân' : 'Friends’ profiles'}</h1><p>${vi ? 'Chạm vào một người để xem hồ sơ của họ.' : 'Tap someone to open their profile.'}</p></div>
+    ${groups}${rest.length ? `<section class="pp-group"><h3>${vi ? 'Khác' : 'Others'}</h3><div class="pp-grid">${rest.map(card).join('')}</div></section>` : ''}
+    ${!others.length ? `<p class="mute" style="text-align:center">${vi ? 'Chưa có ai trong vòng kết nối.' : 'No one in your circle yet.'}</p>` : ''}`);
+}
+
 async function renderProfile(id) {
   const p = person(id);
   if (!p || !p.can_view) { shell('', `<div class="empty-state">${I.sigilTuvi()}<p>${t('noAccess')}</p></div>`, 'plain'); return; }
@@ -431,7 +447,7 @@ async function renderProfile(id) {
   const chips = (p.groups || []).map(g => `<span class="chip ${g.kind}">${t(g.kind)}</span>`).join('');
   const page = shell(id === state.me.id ? '' : 'connections', `
     <section class="profile-head">
-      <span class="avatar">${avIn(p)}</span>
+      ${id === state.me.id ? `<button type="button" class="ava-edit" id="avaEdit" title="${getLang() === 'vi' ? 'Đổi ảnh đại diện' : 'Change portrait'}"><span class="avatar">${avIn(p)}</span><span class="ava-pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="ava-cap">${getLang() === 'vi' ? 'Đổi ảnh' : 'Change'}</span></button>` : `<span class="avatar">${avIn(p)}</span>`}
       <div><div class="eyebrow">${t('profileOf')}</div><h1>${esc(nameOf(p))}</h1>
       <div class="meta">${p.full_name && p.full_name !== nameOf(p) ? esc(p.full_name) + ' · ' : ''}${born}</div><div style="margin-top:6px">${p.role === 'admin' ? `<span class="chip admin">${t('admin')}</span>` : ''}${chips}</div></div>
     </section>
@@ -442,6 +458,7 @@ async function renderProfile(id) {
       <div class="card chartbox"><h4>${I.sigilAstro()} ${t('chartNatal')}</h4><div class="frame empty" data-path="${esc(p.natal_chart_path || '')}">${I.sigilAstro()}${t('chartMissing')}</div></div>
     </div>`, 'plain');
   bindCharts(page);
+  page.querySelector('#avaEdit')?.addEventListener('click', () => askAvatar(true));
   // a family member's book can be opened from their profile
   sb.from('reports').select('id').eq('kind', 'archive').eq('owner_id', p.id).eq('status', 'published').limit(1).then(({ data }) => {
     if (!data || !data[0] || !page.isConnected) return;
@@ -586,6 +603,7 @@ export async function route() {
       case 'observatory': return renderObservatory();
       case 'profile': return renderProfile(a || state.me.id);
       case 'settings': return renderSettings();
+      case 'people': return renderPeople();
       case 'admin': if (!isAdmin()) { location.hash = '#/home'; return; } { const page = shell('admin', '', 'plain'); return renderAdmin(page, a); }
       default: location.hash = '#/home';
     }
