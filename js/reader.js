@@ -180,7 +180,7 @@ const BOOK_JS = `(function(){
     tips();new MutationObserver(tips).observe(document.body,{childList:true,subtree:true});
     document.addEventListener('click',function(e){if(e.button!==0)return;var t=e.target.closest&&e.target.closest('.opener .theme');if(!t)return;e.preventDefault();e.stopPropagation();var k=keyOf[t.closest('.opener').dataset.i];var im=t.querySelector('img');if(k)parent.postMessage({type:'aster:art',key:k,src:im?im.getAttribute('src'):''},'*');},true);
   })();
-  if(window.__ahAuto){var cb=document.querySelector('.cbook');if(cb)setTimeout(function(){cb.click();},350);}
+  if(window.__ahAuto){setTimeout(function(){var sc=document.getElementById('scene-cover'),cb=document.querySelector('.cbook');if(cb&&sc&&!sc.classList.contains('off')&&!sc.hidden&&getComputedStyle(sc).display!=='none')cb.click();},350);}
   var bk=document.querySelector('.book'),cp=document.getElementById('cPrev'),cn=document.getElementById('cNext');
   if(!bk||!cp||!cn)return;
   function mk(side,btn){var d=document.createElement('div');d.className='edgeT '+side;d.setAttribute('role','button');d.setAttribute('aria-label',btn.getAttribute('aria-label'));
