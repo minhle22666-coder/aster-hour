@@ -253,66 +253,50 @@ const ELVI = { Fire:'Lửa', Earth:'Đất', Air:'Khí', Water:'Nước' };
 const ELC = { Fire:'#f08a5d', Earth:'#d6b46a', Air:'#9fc3ff', Water:'#6fa3e0' };
 const HANH = { Kim:'#e9e2cf', Mộc:'#7fc58a', Thủy:'#6fa3e0', Hỏa:'#ef7b5a', Thổ:'#d9b26a' };
 const L = (o) => o ? (getLang() === 'vi' ? (o.vi || o.en) : (o.en || o.vi)) || '' : '';
-function miniWheel(s) {
-  const a = s.astrology || {}, P = (s.planets || []).filter(p => PG[p.name]);
-  if (!P.length) return '';
-  const R = 110, c = 120, ai = ZS.indexOf(a.rising), ascLon = ai < 0 ? 0 : ai * 30 + (a.rising_deg ?? 15);
-  const pt = (lon, r) => { const th = (180 + (lon - ascLon)) * Math.PI / 180; return [c + r * Math.cos(th), c - r * Math.sin(th)]; };
-  let g = `<circle cx="${c}" cy="${c}" r="${R}" class="w-o"/><circle cx="${c}" cy="${c}" r="${R - 22}" class="w-i"/><circle cx="${c}" cy="${c}" r="34" class="w-c"/>`;
-  ZS.forEach((z, k) => {
-    const [x1, y1] = pt(k * 30, R), [x2, y2] = pt(k * 30, R - 22); g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="w-l"/>`;
-    const [tx, ty] = pt(k * 30 + 15, R - 11); const el = Object.keys(ELEM).find(e => ELEM[e].includes(z));
-    g += `<text x="${tx}" y="${ty}" class="w-z" fill="${ELC[el]}">${zodiacGlyph(z)}</text>`;
-  });
-  if (ai >= 0) { const [x1, y1] = pt(ascLon, R), [x2, y2] = pt(ascLon + 180, R); g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="w-asc"/><text x="${x1 - 4}" y="${y1 - 6}" class="w-at">ASC</text>`; }
-  const ord = P.map(p => ({ ...p, lon: ZS.indexOf(p.sign) * 30 + p.deg })).sort((x, y) => x.lon - y.lon);
-  let prev = -99, lane = 0;
-  ord.forEach(p => {
-    lane = p.lon - prev < 9 ? (lane + 1) % 3 : 0; prev = p.lon;
-    const r = R - 36 - lane * 15, [x, y] = pt(p.lon, r), [dx, dy] = pt(p.lon, R - 22);
-    g += `<line x1="${dx}" y1="${dy}" x2="${x}" y2="${y}" class="w-t"/><text x="${x}" y="${y}" class="w-p${p.name === 'Sun' || p.name === 'Moon' ? ' big' : ''}"><title>${p.name} · ${p.sign} ${p.deg}°</title>${PG[p.name]}</text>`;
-  });
-  return `<svg viewBox="0 0 240 240" class="mini-wheel" role="img" aria-label="Birth chart">${g}</svg>`;
-}
 function insightsHtml(p) {
-  const s = p.summary || {}, vi = getLang() === 'vi', a = s.astrology || {}, n = s.numerology || {}, v = s.tuvi || {};
-  if (!s.essence && !(s.planets || []).length && !(s.eight || []).length) return '';
-  // elements of the ten planets
+  const s = p.summary || {}, vi = getLang() === 'vi';
   const main = (s.planets || []).filter(q => !['Chiron', 'North Node'].includes(q.name));
-  const cnt = Object.fromEntries(Object.keys(ELEM).map(e => [e, main.filter(q => ELEM[e].includes(q.sign)).length]));
-  const tot = Math.max(1, main.length);
-  const bars = main.length ? `<div class="el-bars">${Object.keys(ELEM).map(e => `<div class="el-row"><span>${vi ? ELVI[e] : e}</span><i><b style="width:${cnt[e] / tot * 100}%;background:${ELC[e]}"></b></i><em>${cnt[e]}</em></div>`).join('')}</div>` : '';
-  const big3 = [['☉', vi ? 'Mặt Trời' : 'Sun', a.sun], ['☽', vi ? 'Mặt Trăng' : 'Moon', a.moon], ['↑', vi ? 'Cung mọc' : 'Rising', a.rising]].filter(x => x[2])
-    .map(([g, l, z]) => `<div class="b3"><span class="b3g">${g}</span><span class="b3l">${l}</span><span class="b3z">${zodiacGlyph(z)} ${vi ? ZVI[z] || z : z}</span></div>`).join('');
-  const NL = [['life_path', vi ? 'Chủ đạo' : 'Life path'], ['expression', vi ? 'Sứ mệnh' : 'Expression'], ['soul_urge', vi ? 'Linh hồn' : 'Soul'], ['personality', vi ? 'Nhân cách' : 'Personality']];
-  const nums = NL.filter(([k]) => n[k] != null).map(([k, l]) => `<div class="nm-m"><span class="nm-n">${n[k]}</span><span class="nm-l">${l}</span><span class="nm-t">${esc(L((n.notes || {})[k]))}</span></div>`).join('');
-  const hanh = (v.element || '').split(' ').pop(), hc = HANH[hanh] || '#d8bf94';
-  const tv = v.element || v.year || v.main_stars ? `<div class="tv-badge" style="--hc:${hc}"><span class="tv-orb">${esc(hanh || '')}</span><div><b>${esc(v.element || '')}</b><span>${esc(v.year || '')}</span>${v.main_stars ? `<em>${vi ? 'Mệnh' : 'Life palace'}: ${esc(v.main_stars)}</em>` : ''}</div></div>` : '';
-  const SYS = { tuvi: ['Tử Vi', '#e0b470'], astro: [vi ? 'Bản đồ sao' : 'Birth chart', '#9fc3ff'], num: [vi ? 'Thần số' : 'Numerology', '#c9a0ff'] };
-  const eight = (s.eight || []).map((c, i) => `<button type="button" class="ins-card" style="--sc:${SYS[c.sys]?.[1] || '#d8bf94'};animation-delay:${i * 50}ms">
-      <span class="ic-sys">${SYS[c.sys]?.[0] || ''} · ${esc(L(c.label))}</span><span class="ic-v">${esc(c.v)}</span><span class="ic-g">${esc(L(c.gist))}</span>
-      <span class="ic-more"><b>${esc(L(c.head))}</b>${esc(L(c.text))}</span></button>`).join('');
-  return `<section class="insights">
-    ${s.essence ? `<blockquote class="ins-essence">${esc(L(s.essence))}</blockquote>` : ''}
-    <div class="ins-row">
-      ${main.length ? `<div class="card ins-box"><h4>${I.sigilAstro()} ${vi ? 'Bầu trời lúc bạn sinh' : 'The sky you were born under'}</h4><div class="ins-astro">${miniWheel(s)}<div>${big3}${bars}</div></div></div>` : ''}
-      ${nums ? `<div class="card ins-box"><h4>${I.sigilNum ? I.sigilNum() : '✦'} ${vi ? 'Những con số của bạn' : 'Your numbers'}</h4><div class="nm-grid">${nums}</div></div>` : ''}
-      ${tv ? `<div class="card ins-box"><h4>${I.sigilTuvi()} ${vi ? 'Tử Vi trong một dòng' : 'Tử Vi in a line'}</h4>${tv}</div>` : ''}
-    </div>
-    ${eight ? `<h3 class="ins-h">${vi ? 'Tám điều làm nên ' : 'Eight things that make '}${p.id === state.me.id ? (vi ? 'bạn' : 'you') : esc(shortName(p))}</h3><p class="ins-sub">${vi ? 'Chạm vào từng thẻ để đọc vì sao.' : 'Tap a card to read why.'}</p><div class="ins-grid">${eight}</div>` : ''}
-  </section>`;
+  const years = s.years || [];
+  if (!main.length && !years.length) return '';
+  let el = '';
+  if (main.length) {
+    const tot = main.length, pc = Object.keys(ELEM).map(e => [e, Math.round(main.filter(q => ELEM[e].includes(q.sign)).length / tot * 100)]);
+    el = `<div class="card ins-box ins-el"><h4>${vi ? 'Bốn nguyên tố trong lá số' : 'The four elements in the chart'}</h4>
+      <div class="el-stack">${pc.filter(([, v]) => v).map(([e, v]) => `<b style="width:${v}%;background:${ELC[e]}" title="${vi ? ELVI[e] : e} ${v}%"></b>`).join('')}</div>
+      <div class="el-legend">${pc.map(([e, v]) => `<div><i style="background:${ELC[e]}"></i><span>${vi ? ELVI[e] : e}</span><b>${v}%</b></div>`).join('')}</div></div>`;
+  }
+  let yr = '';
+  if (years.length) {
+    const now = new Date().getFullYear();
+    const R = [['love', vi ? 'Tình cảm' : 'Love', '#e0707e'], ['work', vi ? 'Sự nghiệp & tiền' : 'Work & money', '#6fa3e0'], ['home', vi ? 'Nhà & gia đình' : 'Home & family', '#5fc29a']];
+    const cell = (v, c, nw) => v == null ? '<td></td>' : `<td class="${nw ? 'now' : ''}"><span style="--v:${v / 10};--c:${c}">${v}</span></td>`;
+    yr = `<div class="card ins-box ins-years"><h4>${vi ? 'Năm thuận, năm chững' : 'Bright years, quiet years'}</h4><p class="ins-sub2">${vi ? `Điểm từ 1 đến 10 cho từng mảng đời, theo sách của ${p.id === state.me.id ? 'bạn' : esc(shortName(p))}.` : `Scores from 1 to 10 for each part of life, from ${p.id === state.me.id ? 'your book' : esc(shortName(p)) + '’s book'}.`}</p>
+      <div class="yr-wrap"><table class="yr-heat"><thead><tr><th></th>${years.map(r => `<th class="${r.y === now ? 'now' : ''}">${r.y}</th>`).join('')}</tr></thead>
+      <tbody>${R.map(([k, l, c]) => `<tr><th><i style="background:${c}"></i>${l}</th>${years.map(r => cell(r[k], c, r.y === now)).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+  }
+  return `<section class="insights">${el}${yr}</section>`;
 }
 
+const CAN = { Giáp: ['Mộc', 'dương'], Ất: ['Mộc', 'âm'], Bính: ['Hỏa', 'dương'], Đinh: ['Hỏa', 'âm'], Mậu: ['Thổ', 'dương'], Kỷ: ['Thổ', 'âm'], Canh: ['Kim', 'dương'], Tân: ['Kim', 'âm'], Nhâm: ['Thủy', 'dương'], Quý: ['Thủy', 'âm'] };
+const CHI = { Tý: ['Chuột', 'Rat'], Sửu: ['Trâu', 'Ox'], Dần: ['Hổ', 'Tiger'], Mão: ['Mèo', 'Cat'], Thìn: ['Rồng', 'Dragon'], Tỵ: ['Rắn', 'Snake'], Ngọ: ['Ngựa', 'Horse'], Mùi: ['Dê', 'Goat'], Thân: ['Khỉ', 'Monkey'], Dậu: ['Gà', 'Rooster'], Tuất: ['Chó', 'Dog'], Hợi: ['Heo', 'Pig'] };
+const HEN = { Mộc: 'Wood', Hỏa: 'Fire', Thổ: 'Earth', Kim: 'Metal', Thủy: 'Water' };
+function yearNote(y) {
+  const [c, h] = (y || '').split(' '); if (!CAN[c] || !CHI[h]) return '';
+  return getLang() === 'vi' ? `Tuổi ${CHI[h][0]} · can ${c} thuộc ${CAN[c][0]} (${CAN[c][1]})` : `Year of the ${CHI[h][1]} · stem ${c} is ${HEN[CAN[c][0]]} (${CAN[c][1] === 'dương' ? 'yang' : 'yin'})`;
+}
 function systemsHtml(p) {
-  const s = p.summary || {}; const a = s.astrology || {}, n = s.numerology || {}, v = s.tuvi || {};
-  const row = (label, val) => `<dt>${label}</dt><dd class="${val ? '' : 'nil'}">${val ? esc(val) : t('notYet')}</dd>`;
+  const s = p.summary || {}; const a = s.astrology || {}, n = s.numerology || {}, v = s.tuvi || {}, vi = getLang() === 'vi';
+  const nil = `<dd class="nil">${t('notYet')}</dd>`;
+  const row = (label, val, note, ico = '') => `<dt>${ico ? `<span class="row-ico">${ico}</span>` : ''}${label}</dt>${val ? `<dd>${val}${note ? `<small class="row-note">${esc(note)}</small>` : ''}</dd>` : nil}`;
+  const sign = (z) => z ? `<span class="zg-inline">${zodiacGlyph(z)}</span> ${esc(vi ? ZVI[z] || z : z)}` : '';
+  const nn = (k) => L((n.notes || {})[k]);
   return `<div class="systems">
     <article class="glass sys sys-astro"><img class="sys-art" src="/assets/zodiac.webp" alt="" aria-hidden="true">${I.sigilAstro('sigil')}<h3>${t('sysAstro')}</h3><div class="s-sub">${t('sysAstroSub')}</div>
-      <dl>${a.sun ? `<dt>${t('sun')}</dt><dd><span class="zg-inline">${zodiacGlyph(a.sun)}</span> ${esc(a.sun)}</dd>` : row(t('sun'), a.sun)}${row(t('moon'), a.moon)}${row(t('rising'), a.rising)}</dl></article>
+      <dl>${row(t('sun'), sign(a.sun))}${row(t('moon'), sign(a.moon))}${row(t('rising'), sign(a.rising))}</dl></article>
     <article class="glass sys sys-num"><img class="sys-art" src="/assets/constellation.webp" alt="" aria-hidden="true">${I.sigilNum('sigil')}<h3>${t('sysNum')}</h3><div class="s-sub">${t('sysNumSub')}</div>
-      <dl>${row(t('lifePath'), n.life_path)}${row(t('expression'), n.expression)}${row(t('soulUrge'), n.soul_urge)}</dl></article>
+      <dl>${row(t('lifePath'), n.life_path != null ? `<b class="num">${n.life_path}</b>` : '', nn('life_path'), '✧')}${row(t('expression'), n.expression != null ? `<b class="num">${n.expression}</b>` : '', nn('expression'), '❋')}${row(t('soulUrge'), n.soul_urge != null ? `<b class="num">${n.soul_urge}</b>` : '', nn('soul_urge'), '♡')}</dl></article>
     <article class="glass sys sys-tuvi"><img class="sys-art" src="/assets/ziwei.webp" alt="" aria-hidden="true">${I.sigilTuvi('sigil')}<h3>${t('sysTuvi')}</h3><div class="s-sub">${t('sysTuviSub')}</div>
-      <dl>${row(t('tvYear'), v.year)}${row(t('tvElement'), v.element)}${row(t('tvMain'), v.main_stars)}</dl></article>
+      <dl>${row(t('tvYear'), esc(v.year || ''), yearNote(v.year))}${row(t('tvElement'), esc(v.element || ''), L(v.element_note))}${row(t('tvMain'), esc(v.main_stars || ''), L(v.main_note))}</dl></article>
   </div>`;
 }
 
@@ -378,13 +362,12 @@ async function renderProfile(id) {
       <div><div class="eyebrow">${t('profileOf')}</div><h1>${esc(nameOf(p))}</h1>
       <div class="meta">${p.full_name && p.full_name !== nameOf(p) ? esc(p.full_name) + ' · ' : ''}${born}</div><div style="margin-top:6px">${p.role === 'admin' ? `<span class="chip admin">${t('admin')}</span>` : ''}${chips}</div></div>
     </section>
-    ${insightsHtml(p)}
     ${systemsHtml(p)}
+    ${insightsHtml(p)}
     <div class="chartpair">
       <div class="card chartbox"><h4>${I.sigilTuvi()} ${t('chartTuvi')}</h4><div class="frame empty" data-path="${esc(p.tuvi_chart_path || '')}">${I.sigilTuvi()}${t('chartMissing')}</div></div>
       <div class="card chartbox"><h4>${I.sigilAstro()} ${t('chartNatal')}</h4><div class="frame empty" data-path="${esc(p.natal_chart_path || '')}">${I.sigilAstro()}${t('chartMissing')}</div></div>
     </div>`, 'plain');
-  page.querySelectorAll('.ins-card').forEach(b => b.addEventListener('click', () => b.classList.toggle('open')));
   // a family member's book can be opened from their profile
   sb.from('reports').select('id').eq('kind', 'archive').eq('owner_id', p.id).eq('status', 'published').limit(1).then(({ data }) => {
     if (!data || !data[0] || !page.isConnected) return;

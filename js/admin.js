@@ -145,7 +145,7 @@ async function reports(body) {
       const { data: row, error } = await sb.from('reports').insert({ kind: f.kind.value, owner_id: f.owner.value, partner_id: conn ? f.partner.value : null, relation: conn ? f.relation.value : null, title: f.title.value.trim() || file.name.replace(/\.html?$/i, ''), lang: 'vi', status: f.status.value }).select().single();
       if (error) throw error;
       try { await uploadHtml(row.id, file, setP); } catch (upErr) { await sb.from('reports').delete().eq('id', row.id); throw upErr; }
-      if (row.kind === 'archive') { try { const { data: fresh } = await sb.from('reports').select('updated_at').eq('id', row.id).single(); await syncFromBook(row.owner_id, await file.text(), fresh?.updated_at); } catch (e) { console.warn('profile sync', e); } }
+      if (row.kind === 'archive') { try { const { data: fresh } = await sb.from('reports').select('updated_at').eq('id', row.id).single(); await syncFromBook(row.owner_id, await file.text(), (fresh?.updated_at || '') + '#2'); } catch (e) { console.warn('profile sync', e); } }
       // a new book replaces the older one for the same person (or the same pair)
       let q = sb.from('reports').select('id,storage_path').eq('kind', row.kind).eq('owner_id', row.owner_id).neq('id', row.id);
       q = row.partner_id ? q.eq('partner_id', row.partner_id) : q.is('partner_id', null);
@@ -201,8 +201,8 @@ async function syncAllBooks(reports) {
   if (syncing) return; syncing = true; let n = 0;
   try {
     for (const r of reports.filter(r => r.kind === 'archive' && r.storage_path)) {
-      const p = person(r.owner_id); if (!p || p.summary?.book_sync === r.updated_at) continue;
-      try { const { data: blob } = await sb.storage.from('reports').download(r.storage_path); if (blob && await syncFromBook(r.owner_id, await blob.text(), r.updated_at)) n++; } catch (e) { console.warn('sync', e); }
+      const p = person(r.owner_id); if (!p || p.summary?.book_sync === r.updated_at + '#2') continue;
+      try { const { data: blob } = await sb.storage.from('reports').download(r.storage_path); if (blob && await syncFromBook(r.owner_id, await blob.text(), r.updated_at + '#2')) n++; } catch (e) { console.warn('sync', e); }
     }
     if (n) { toast(getLang() === 'vi' ? `Đã cập nhật hồ sơ của ${n} người từ sách` : `Updated ${n} profile${n > 1 ? 's' : ''} from their books`); await refreshPeople(); }
   } finally { syncing = false; }

@@ -79,8 +79,24 @@ export function readBook(html) {
       text: dt ? { vi: brief(txt(dt.querySelector('p.vi'))), en: brief(txt(dt.querySelector('p.en'))) } : null,
     };
   }).filter(x => x.v);
+  // short glosses for the Tử Vi lines, taken from the matching card
+  const elCard = out.eight.find(x => x.sys === 'tuvi' && out.tuvi.element && (x.label?.vi || '').includes(out.tuvi.element));
+  if (elCard?.gist) out.tuvi.element_note = elCard.gist;
+  // year-by-year scores (love, work, home, pressure) from the timeline chart
+  const SER = { love: 'love', 'work & money': 'work', 'home & family': 'home', 'pressure, conserve': 'pressure' };
+  let best = [];
+  doc.querySelectorAll('.lcov').forEach(ov => {
+    const rows = [...ov.querySelectorAll('.lcol')].map(b => {
+      const y = +(b.getAttribute('aria-label') || '').trim(); const r = { y };
+      b.querySelectorAll('.tip > span').forEach(sp => { const k = SER[txt(sp.querySelector('.en')).toLowerCase()]; const v = sp.querySelector(':scope > b'); if (k && v) r[k] = +txt(v); });
+      return r;
+    }).filter(r => r.y && r.love != null);
+    const yearly = rows.length > 1 && rows.every((r, i) => !i || r.y - rows[i - 1].y === 1);
+    if (yearly && rows.length > best.length) best = rows;
+  });
+  if (best.length) out.years = best;
   const ms = out.eight.find(x => x.sys === 'tuvi' && /Mệnh/.test(x.label?.vi || '') && !/Thủy|Hỏa|Mộc|Kim|Thổ/.test(x.v));
-  if (ms) out.tuvi.main_stars = /vô chính diệu/i.test(ms.label?.vi || '') ? 'Vô chính diệu' : ms.v;
+  if (ms) { out.tuvi.main_stars = /vô chính diệu/i.test(ms.label?.vi || '') ? 'Vô chính diệu' : ms.v; if (ms.gist) out.tuvi.main_note = ms.gist; }
   return out;
 }
 
@@ -94,6 +110,7 @@ export function mergeSummary(old = {}, b, stamp) {
   if (b.planets.length) s.planets = b.planets;
   if (b.essence) s.essence = b.essence;
   if (b.eight?.length) s.eight = b.eight;
+  if (b.years?.length) s.years = b.years;
   s.book_sync = stamp;
   return s;
 }
