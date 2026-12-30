@@ -240,8 +240,9 @@ export async function openReader(id) {
     }
     sessionStorage.removeItem('ah_start');
     // arriving from the Archive cover: skip the book's own cover and go straight into its opening
-    const auto = sessionStorage.getItem('ah_auto') === r.id; sessionStorage.removeItem('ah_auto');
-    if (auto) html = html.replace('</head>', '<script>window.__ahAuto=1<\/script></head>');
+    // the site already shows its own cover, so the book never waits on a "tap the cover" screen
+    sessionStorage.removeItem('ah_auto');
+    html = html.replace('</head>', '<style>#scene-cover .chint{display:none!important}</style><script>window.__ahAuto=1<\/script></head>');
     // chapter pictures chosen by the keeper replace the book's own, in every Archive
     if (r.kind === 'archive') {
       const art = await loadChapterArt();
