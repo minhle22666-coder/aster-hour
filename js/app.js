@@ -259,6 +259,29 @@ const ELG = { Fire: ['#ff3d1f', '#ffb066'], Earth: ['#4a3a2c', '#9a8672'], Air: 
 // smooth line through points
 const smooth = (pts) => pts.map((p, i) => { if (!i) return `M${p[0]},${p[1]}`; const p0 = pts[i - 2] || pts[i - 1], p1 = pts[i - 1], p3 = pts[i + 1] || p; const c1 = [p1[0] + (p[0] - p0[0]) / 6, p1[1] + (p[1] - p0[1]) / 6], c2 = [p[0] - (p3[0] - p1[0]) / 6, p[1] - (p3[1] - p1[1]) / 6]; return `C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p[0]},${p[1]}`; }).join(' ');
 
+// element mix of a chart as shares that add up to 1
+const elemVec = (q) => { const m = ((q.summary || {}).planets || []).filter(x => !['Chiron', 'North Node'].includes(x.name)); if (!m.length) return null; return Object.keys(ELEM).map(e => m.filter(x => ELEM[e].includes(x.sign)).length / m.length); };
+// likeness of two mixes: 1 minus half the total difference (0 = nothing shared, 1 = the same mix),
+// with a small bonus when the Suns share an element and a small penalty when they sit in opposing ones (fire–water, earth–air)
+function kinScore(a, b) {
+  const va = elemVec(a), vb = elemVec(b); if (!va || !vb) return null;
+  let sim = 1 - va.reduce((t, x, i) => t + Math.abs(x - vb[i]), 0) / 2;
+  const el = (z) => Object.keys(ELEM).find(e => ELEM[e].includes(z)), sa = el((a.summary.astrology || {}).sun), sbb = el((b.summary.astrology || {}).sun);
+  const OPP = { Fire: 'Water', Water: 'Fire', Earth: 'Air', Air: 'Earth' };
+  if (sa && sbb) sim += sa === sbb ? 0.06 : OPP[sa] === sbb ? -0.06 : 0;
+  return Math.max(0, Math.min(1, sim));
+}
+function kinHtml(p) {
+  const vi = getLang() === 'vi';
+  const scored = state.people.filter(q => q.id !== p.id).map(q => ({ q, s: kinScore(p, q) })).filter(x => x.s != null);
+  if (!scored.length) return '';
+  const desc = [...scored].sort((a, b) => b.s - a.s), k = Math.min(3, Math.ceil(desc.length / 2));
+  const near = desc.slice(0, k), far = desc.slice(k).reverse().slice(0, 3);
+  const item = (x) => `<a class="kin" href="${x.q.can_view ? '#/profile/' + x.q.id : '#/people'}"><span class="avatar xs">${avIn(x.q)}</span><span class="kin-n">${esc(shortName(x.q))}</span><span class="kin-s">${Math.round(x.s * 100)}%</span></a>`;
+  return `<div class="kin-box${far.length ? '' : ' one'}"><div class="kin-col"><h5>${vi ? 'Giống nhất' : 'Most alike'}</h5>${near.map(item).join('')}</div>${far.length ? `<div class="kin-col far"><h5>${vi ? 'Khác nhất' : 'Most different'}</h5>${far.map(item).join('')}</div>` : ''}
+    <p class="kin-why">${vi ? 'So tỉ lệ bốn nguyên tố giữa hai lá số; cùng nguyên tố Mặt Trời được cộng thêm, nguyên tố đối nghịch (Lửa–Nước, Đất–Khí) bị trừ bớt.' : 'Compares the four-element mix of two charts; a Sun in the same element adds a little, opposing elements (fire–water, earth–air) take a little away.'}</p></div>`;
+}
+
 function insightsHtml(p) {
   const s = p.summary || {}, vi = getLang() === 'vi', now = new Date().getFullYear(), narrow = innerWidth < 760;
   const main = (s.planets || []).filter(q => !['Chiron', 'North Node'].includes(q.name));
@@ -273,7 +296,7 @@ function insightsHtml(p) {
     out += `<div class="card ins-box ins-el"><h4>${vi ? 'Bốn nguyên tố trong lá số' : 'The four elements in the chart'}</h4>
       <p class="ins-sub2">${vi ? `Tỉ lệ ${tot} hành tinh chính rơi vào từng nguyên tố.` : `How the ${tot} main planets fall across the elements.`}</p>
       ${Object.keys(ELEM).map(e => { const v = Math.round(main.filter(q => ELEM[e].includes(q.sign)).length / tot * 100);
-        return `<div class="el-line"><span class="el-name">${vi ? ELVI[e] : e}</span><span class="el-track"><b style="width:${v}%;background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></b></span><span class="el-pc">${v}%</span></div>`; }).join('')}</div>`;
+        return `<div class="el-line"><span class="el-name">${vi ? ELVI[e] : e}</span><span class="el-track"><b style="width:${v}%;background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></b></span><span class="el-pc">${v}%</span></div>`; }).join('')}${kinHtml(p)}</div>`;
   }
 
   // 3 — the nine-year numerology cycle
@@ -357,7 +380,7 @@ function yearNote(y) {
 function systemsHtml(p) {
   const s = p.summary || {}; const a = s.astrology || {}, n = s.numerology || {}, v = s.tuvi || {}, vi = getLang() === 'vi';
   const nil = `<dd class="nil">${t('notYet')}</dd>`;
-  const row = (label, val, note, ico = '') => `<dt>${ico ? `<span class="row-ico">${ico}</span>` : ''}${label}</dt>${val ? `<dd>${val}${note ? `<small class="row-note">${esc(note)}</small>` : ''}</dd>` : nil}`;
+  const row = (label, val, note, ico = '') => `<dt>${ico ? `<span class="row-ico">${ico}</span>` : ''}${label}</dt>${val ? `<dd><span class="row-val">${val}</span>${note ? `<small class="row-note">${esc(note)}</small>` : ''}</dd>` : nil}`;
   const sign = (z) => z ? `<span class="zg-inline">${zodiacGlyph(z)}</span> ${esc(vi ? ZVI[z] || z : z)}` : '';
   const nn = (k) => L((n.notes || {})[k]);
   return `<div class="systems">

@@ -1377,3 +1377,31 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
 .chart-pen svg { width: 14px; height: 14px; }
 .chart-pen:hover { color: #ffe2b8; box-shadow: 0 0 12px rgba(255,170,90,.4); transform: rotate(-10deg); }
 .frame.busy { opacity: .5; pointer-events: none; transition: opacity .3s; }
+/* system cards: each value sits on the same line as its label; its note tucks in just below */
+.sys dl { align-items: baseline; }
+.sys dt { align-items: baseline; }
+.sys dt .row-ico { align-self: center; }
+.sys dd { line-height: 1.25; }
+.row-note { margin-top: 1px; font-size: 12.5px; line-height: 1.3; opacity: .85; }
+/* who is alike, who is not */
+.kin-box { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(216,191,148,.14); }
+.kin-col h5 { margin: 0 0 8px; font: 500 11px var(--serif, serif); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.kin-col.far h5 { color: #9fb8ff; }
+.kin { display: flex; align-items: center; gap: 8px; padding: 5px 0; color: var(--ivory); text-decoration: none; }
+.kin .avatar.xs { width: 28px; height: 28px; font-size: 10px; display: inline-grid; place-items: center; flex: none; }
+.kin-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.kin-s { font: 500 13px var(--serif, serif); color: #ffc27a; }
+.kin-col.far .kin-s { color: #9fb8ff; }
+.kin:hover .kin-n { color: #ffe2b8; }
+.kin-why { grid-column: 1 / -1; margin: 8px 0 0; font: italic 12.5px/1.4 var(--serif, serif); color: var(--mute); }
+.kin-box.one { grid-template-columns: 1fr; }
+.kin-s { min-width: 42px; text-align: right; }
+/* system rows: label and value share one top line, the note hangs right under the value */
+.sys dl { align-items: start; row-gap: 12px; }
+.sys dt { align-items: center; min-height: 26px; line-height: 26px; }
+.sys dd { display: flex; flex-direction: column; align-items: flex-end; line-height: 26px; }
+.sys dd .num, .sys dd { min-height: 26px; }
+.sys .row-note { display: block; margin-top: -2px; font-size: 11.5px; line-height: 1.35; opacity: .72; max-width: 230px; }
+@media (max-width: 640px) { .kin-box { grid-template-columns: 1fr; } .sys dl { row-gap: 8px; } }
+.sys .row-val { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; line-height: 26px; }
+.sys .row-val .num { line-height: 26px; position: relative; top: 2px; }
