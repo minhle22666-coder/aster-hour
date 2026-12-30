@@ -271,26 +271,110 @@ function kinScore(a, b) {
   if (a.sun_el && b.sun_el) sim += a.sun_el === b.sun_el ? 0.06 : OPP[a.sun_el] === b.sun_el ? -0.06 : 0;
   return Math.max(0, Math.min(1, sim));
 }
-function kinRender(box, rows, baseId) {
-  const vi = getLang() === 'vi', base = rows.find(r => r.id === baseId); if (!base) { box.innerHTML = ''; return; }
-  const me = state.me.id, av = (r) => `<span class="avatar">${avIn({ avatar: r.avatar, display_name: r.short_name })}</span>`;
-  const desc = rows.filter(r => r.id !== baseId).map(r => ({ r, s: kinScore(base, r) })).sort((x, y) => y.s - x.s);
-  const n = desc.length, ka = n ? Math.max(1, Math.round(n / 3)) : 0, kd = n > 1 ? Math.max(1, Math.round(n / 3)) : 0;
-  const groups = [[vi ? 'Giống nhất' : 'Most alike', 'al', desc.slice(0, ka)], [vi ? 'Trung tính' : 'Neutral', 'ne', desc.slice(ka, n - kd)], [vi ? 'Khác nhất' : 'Most different', 'di', desc.slice(n - kd).reverse()]].filter(g => g[2].length);
-  const chip = (x) => `<button type="button" class="kin-chip" data-id="${x.r.id}" title="${esc(x.r.short_name)}">${av(x.r)}<span class="kc-n">${esc(x.r.short_name)}${x.r.id === me ? ` <i>(${vi ? 'bạn' : 'you'})</i>` : ''}</span><span class="kc-s">${Math.round(x.s * 100)}%</span></button>`;
-  const v = evec(base);
-  box.innerHTML = `<div class="kin-head">${av(base)}<div class="kin-who"><small>${vi ? 'Đang so sánh từ' : 'Comparing from'}</small><b>${esc(base.short_name)}${base.id === me ? ` <i>(${vi ? 'bạn' : 'you'})</i>` : ''}</b></div>
-      ${base.id !== me ? `<button type="button" class="kin-back" data-id="${me}">↺ ${vi ? 'Về tôi' : 'Back to me'}</button>` : ''}</div>
-    <div class="kin-mix">${EKEYS.map((e, i) => `<span class="km" style="flex:${Math.max(v[i], 0.0001)};background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></span>`).join('')}</div>
-    <div class="kin-legend">${EKEYS.map((e, i) => `<span><i style="background:${ELG[e][1]}"></i>${vi ? ELVI[e] : e} ${Math.round(v[i] * 100)}%</span>`).join('')}</div>
-    ${groups.map(([l, k, xs]) => `<div class="kin-row k-${k}"><h5>${l}</h5><div class="kin-list">${xs.map(chip).join('')}</div></div>`).join('')}
-    <p class="kin-why">${vi ? 'Chạm vào một người để so sánh từ họ. Điểm đo độ chênh tỉ lệ bốn nguyên tố giữa hai lá số (cùng nguyên tố Mặt Trời được cộng nhẹ, nguyên tố đối nghịch bị trừ nhẹ).' : 'Tap someone to compare from them. The score measures the gap between two charts’ four-element mix (a Sun in the same element adds a little, opposing elements take a little away).'}</p>
-    <p class="kin-note">${vi ? 'Chỉ là giống nhau về nguyên tố cho vui, không nói lên tính cách hay chuyện hợp nhau — người “khác nhất” vẫn có thể là người thân nhất của bạn.' : 'Just a playful match of elements, not of personality or how well you get along — your “most different” may well be your closest friend.'}</p>`;
-  box.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { kinRender(box, rows, b.dataset.id); box.classList.remove('kin-flash'); void box.offsetWidth; box.classList.add('kin-flash'); }));
+// --- "your circle": three small slides that step through who each person is to you ---
+const BOND = {
+  mirror: ['Bản sao tâm hồn', 'Nghĩ, cảm và thương giống {w} đến lạ', 'Kindred mirror', 'Thinks, feels and cares much like {w}'],
+  opposite: ['Nửa đối lập', 'Khác {w} hẳn, nhưng chính vì thế mà hút và bù cho nhau', 'The other half', 'Unlike {w} in every way — and that is the pull'],
+  soul: ['Hiểu không cần nói', 'Cảm xúc cùng một nhịp, nhìn là hiểu', 'Gets it without words', 'Feelings move to the same beat'],
+  calm: ['Chốn bình yên', 'Ở cạnh thấy nhẹ lòng, dễ chịu', 'A calm place', 'Being around them simply feels easy'],
+  heart: ['Cùng cách thương', 'Quan tâm và thể hiện tình cảm theo cùng một kiểu', 'Same way of caring', 'Show care and affection the same way'],
+  spark: ['Người tiếp lửa', 'Mang năng lượng {w} đang thiếu, kéo ra khỏi vùng quen', 'The spark', 'Brings the energy {w} lacks, pulls out of old habits'],
+  wavelength: ['Nói chuyện hợp gu', 'Nghĩ nhanh như nhau, nói là bắt sóng', 'Same wavelength', 'Talk flows, ideas click'],
+  drive: ['Cùng nhịp làm việc', 'Hành động và quyết định cùng một tốc độ', 'Same pace', 'Act and decide at the same speed'],
+  grow: ['Cùng nhau trưởng thành', 'Hay khác ý, nhưng nhờ vậy cả hai đều lớn lên', 'Growing together', 'Often disagree — and that is how both grow'],
+  companion: ['Bạn đồng hành', 'Không ồn ào, một mối quan hệ tự nhiên và bền', 'Easy companion', 'Quiet, natural and steady'],
+};
+const BOND_ORD = ['mirror', 'opposite', 'soul', 'calm', 'heart', 'spark', 'wavelength', 'drive', 'grow', 'companion'];
+const EGIFT = { Fire: ['nhiệt huyết, dám làm', 'drive and courage'], Earth: ['sự vững vàng, thực tế', 'steadiness and realism'], Air: ['sự nhẹ nhõm, nhiều ý tưởng', 'lightness and ideas'], Water: ['cảm xúc, sự thấu hiểu', 'feeling and empathy'] };
+const bondCache = new Map();
+const pvec = (r) => [r.pfire, r.pearth, r.pair, r.pwater].map(x => Number(x) || 0);
+
+function kinMount(box, rows) {
+  const vi = getLang() === 'vi', me = state.me.id;
+  let base = box.dataset.base, idx = 0, timer = null, hold = 0, hovered = false, visible = true;
+  const titles = vi ? ['Họ là ai với {w}', 'Người bù cho {w}', 'Giống nhau về nguyên tố'] : ['Who they are to {w}', 'Who fills the gaps', 'Alike in elements'];
+  const R = (id) => rows.find(r => r.id === id);
+  const who = () => base === me ? (vi ? 'bạn' : 'you') : (R(base)?.short_name || '');
+  const fill = (str) => str.replaceAll('{w}', who());
+  const av = (r) => `<span class="avatar">${avIn({ avatar: r.avatar, display_name: r.short_name })}</span>`;
+  const chip = (r, extra = '') => `<button type="button" class="kin-chip" data-id="${r.id}">${av(r)}<span class="kc-n">${esc(r.short_name)}${r.id === me ? ` <i>(${vi ? 'bạn' : 'you'})</i>` : ''}</span>${extra}</button>`;
+  const row = (lab, sub, list, cls = '') => `<div class="kin-row ${cls}" data-a><div class="kr-l"><b>${lab}</b>${sub ? `<small>${sub}</small>` : ''}</div><div class="kin-list">${list}</div></div>`;
+
+  async function slideBonds() {
+    if (!bondCache.has(base)) bondCache.set(base, await rpc('get_bonds', { base }).catch(() => []));
+    const bonds = bondCache.get(base) || [];
+    if (!bonds.length) return `<p class="kin-empty" data-a>${vi ? 'Chưa đủ dữ liệu để đọc.' : 'Not enough data yet.'}</p>`;
+    return BOND_ORD.filter(k => bonds.some(b => b.role === k)).map(k => {
+      const t4 = BOND[k], ppl = bonds.filter(b => b.role === k).sort((x, y) => y.score - x.score).map(b => R(b.id)).filter(Boolean);
+      return row(fill(vi ? t4[0] : t4[2]), fill(vi ? t4[1] : t4[3]), ppl.map(r => chip(r)).join(''), 'r-bond');
+    }).join('').replace(/^/, '<div class="kin-grid">') + `</div><p class="kin-note" data-a>${vi ? 'Đọc từ góc giữa Mặt Trời, Mặt Trăng, Sao Thủy, Kim, Hỏa của hai lá số — chỉ để tham khảo cho vui.' : 'Read from the angles between the Sun, Moon, Mercury, Venus and Mars of two charts — just for fun.'}</p>`;
+  }
+  function slideGaps() {
+    const b = R(base), v = pvec(b);
+    const thin = EKEYS.map((e, i) => [e, v[i]]).filter(([, x]) => x <= 0.17).sort((x, y) => x[1] - y[1]).slice(0, 3);
+    const lbl = (e) => vi ? ELVI[e] : e;
+    const head = `<div class="kin-gap" data-a>${EKEYS.map((e, i) => `<span class="${v[i] <= 0.17 ? 'low' : ''}"><i style="background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></i>${lbl(e)} ${Math.round(v[i] * 100)}%</span>`).join('')}</div>`;
+    if (!thin.length) return head + `<p class="kin-empty" data-a>${fill(vi ? 'Bốn nguyên tố của {w} khá cân bằng — không thiếu hẳn phần nào.' : 'The four elements are fairly balanced for {w} — nothing is really missing.')}</p>`;
+    const body = thin.map(([e]) => {
+      const i = EKEYS.indexOf(e);
+      const givers = rows.filter(r => r.id !== base).map(r => [r, pvec(r)[i]]).filter(([, x]) => x >= 0.33).sort((x, y) => y[1] - x[1]).slice(0, 5);
+      return givers.length ? row(fill(vi ? `Mang ${lbl(e)} cho {w}` : `Brings ${e}`), vi ? EGIFT[e][0] : EGIFT[e][1], givers.map(([r, x]) => chip(r, `<span class="kc-s">${Math.round(x * 100)}%</span>`)).join(''), 'r-gap e-' + e.toLowerCase()) : '';
+    }).join('');
+    return head + body + `<p class="kin-note" data-a>${vi ? 'Tính trên các điểm cá nhân (Mặt Trời, Mặt Trăng, Thủy, Kim, Hỏa, cung Mọc). Người có thứ mình thiếu thường là người kéo mình ra khỏi thói quen cũ.' : 'Based on the personal points (Sun, Moon, Mercury, Venus, Mars, Ascendant). People who carry what we lack often pull us out of old habits.'}</p>`;
+  }
+  function slideAlike() {
+    const b = R(base), v = evec(b);
+    const desc = rows.filter(r => r.id !== base).map(r => ({ r, s: kinScore(b, r) })).sort((x, y) => y.s - x.s);
+    const n = desc.length, ka = n ? Math.max(1, Math.round(n / 3)) : 0, kd = n > 1 ? Math.max(1, Math.round(n / 3)) : 0;
+    const gs = [[vi ? 'Giống nhất' : 'Most alike', 'al', desc.slice(0, ka)], [vi ? 'Trung tính' : 'Neutral', 'ne', desc.slice(ka, n - kd)], [vi ? 'Khác nhất' : 'Most different', 'di', desc.slice(n - kd).reverse()]].filter(g => g[2].length);
+    return `<div class="kin-mix" data-a>${EKEYS.map((e, i) => `<span class="km" style="flex:${Math.max(v[i], 0.0001)};background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></span>`).join('')}</div>
+      <div class="kin-legend" data-a>${EKEYS.map((e, i) => `<span><i style="background:${ELG[e][1]}"></i>${vi ? ELVI[e] : e} ${Math.round(v[i] * 100)}%</span>`).join('')}</div>
+      ${gs.map(([l, k, xs]) => row(l, '', xs.map(x => chip(x.r, `<span class="kc-s">${Math.round(x.s * 100)}%</span>`)).join(''), 'r-al k-' + k)).join('')}
+      <p class="kin-why" data-a>${vi ? 'Điểm đo độ chênh tỉ lệ bốn nguyên tố của 10 hành tinh giữa hai lá số (cùng nguyên tố Mặt Trời được cộng nhẹ, nguyên tố đối nghịch bị trừ nhẹ).' : 'The score measures the gap between the four-element mix of the 10 planets in two charts (a Sun in the same element adds a little, opposing elements take a little away).'}</p>
+      <p class="kin-note" data-a>${vi ? 'Chỉ là giống nhau về nguyên tố cho vui, không nói lên tính cách hay chuyện hợp nhau — người “khác nhất” vẫn có thể là người thân nhất.' : 'Just a playful match of elements, not of personality or how well you get along — your “most different” may well be your closest friend.'}</p>`;
+  }
+  const SL = [slideBonds, slideGaps, slideAlike];
+
+  box.innerHTML = `<div class="kin-top"><div class="kin-base"></div>
+      <div class="kin-nav"><button type="button" class="kn-b" data-go="-1" aria-label="prev"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <span class="kin-dots">${SL.map((_, i) => `<button type="button" data-dot="${i}"></button>`).join('')}</span>
+      <button type="button" class="kn-b" data-go="1" aria-label="next"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+    <div class="kin-stage"><div class="kin-slide"></div></div><div class="kin-tap">${vi ? 'Chạm vào một người để nhìn từ phía họ.' : 'Tap someone to see it from their side.'}</div>`;
+  const stage = box.querySelector('.kin-stage'), baseEl = box.querySelector('.kin-base');
+  let token = 0;
+
+  async function show(i, dir = 1) {
+    idx = (i + SL.length) % SL.length; const my = ++token;
+    const b = R(base);
+    baseEl.innerHTML = `${av(b)}<div class="kin-who"><small>${vi ? 'Đang nhìn từ' : 'Seen from'}</small><b>${esc(b.short_name)}${base === me ? ` <i>(${vi ? 'bạn' : 'you'})</i>` : ''}</b></div>${base !== me ? `<button type="button" class="kin-back">↺ ${vi ? 'Về tôi' : 'Back to me'}</button>` : ''}`;
+    box.querySelectorAll('[data-dot]').forEach((d, j) => d.classList.toggle('on', j === idx));
+    const html = await SL[idx](); if (my !== token) return;
+    const old = stage.querySelector('.kin-slide'); const h0 = stage.offsetHeight;
+    const nx = document.createElement('div'); nx.className = 'kin-slide entering'; nx.style.setProperty('--dir', dir);
+    nx.innerHTML = `<h4 class="ks-t" data-a><span class="ks-n">${idx + 1}/${SL.length}</span>${fill(titles[idx])}</h4>${html}`;
+    nx.querySelectorAll('[data-a]').forEach((el, j) => el.style.setProperty('--i', Math.min(j, 12)));
+    if (old) { old.classList.add('leaving'); old.style.setProperty('--dir', dir); }
+    stage.appendChild(nx);
+    const h1 = nx.offsetHeight; stage.style.height = h0 + 'px'; void stage.offsetHeight; stage.style.height = h1 + 'px';
+    requestAnimationFrame(() => nx.classList.remove('entering'));
+    setTimeout(() => { old?.remove(); if (my === token) stage.style.height = ''; }, 700);
+    nx.querySelectorAll('[data-id]').forEach(el => el.addEventListener('click', () => { base = el.dataset.id; poke(); show(idx, 0); }));
+    baseEl.querySelector('.kin-back')?.addEventListener('click', () => { base = me; poke(); show(idx, 0); });
+  }
+  const poke = () => { hold = Date.now() + 25000; };
+  box.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { poke(); show(idx + Number(b.dataset.go), Number(b.dataset.go)); }));
+  box.querySelectorAll('[data-dot]').forEach(b => b.addEventListener('click', () => { const j = Number(b.dataset.dot); if (j !== idx) { poke(); show(j, j > idx ? 1 : -1); } }));
+  box.addEventListener('pointerenter', () => { hovered = true; }); box.addEventListener('pointerleave', () => { hovered = false; });
+  box.addEventListener('touchstart', poke, { passive: true });
+  let sx = null; box.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) show(idx + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }, { passive: true });
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(box);
+  timer = setInterval(() => { if (!box.isConnected) return clearInterval(timer); if (visible && !hovered && Date.now() > hold && !matchMedia('(prefers-reduced-motion: reduce)').matches) show(idx + 1, 1); }, 9000);
+  show(0, 1);
 }
 async function mountKin(page) {
   const boxes = $$('.kin-wrap', page); if (!boxes.length) return;
-  try { const rows = await rpc('get_elements'); if (!page.isConnected) return; boxes.forEach(b => rows?.length > 1 ? kinRender(b, rows, b.dataset.base) : b.closest('.kin-sec')?.remove()); }
+  try { const rows = await rpc('get_elements_v2'); if (!page.isConnected) return; boxes.forEach(b => rows?.length > 1 && rows.some(r => r.id === b.dataset.base) ? kinMount(b, rows) : b.closest('.kin-sec')?.remove()); }
   catch (e) { console.warn(e); boxes.forEach(b => b.closest('.kin-sec')?.remove()); }
 }
 
@@ -430,6 +514,7 @@ async function renderHome() {
       </div>
       <a class="scroll-cue" href="#tiers" data-scroll>${t('scroll')} ${I.icon.down}</a>
     </section>
+    <section class="kin-sec"><div class="eyebrow">${getLang() === 'vi' ? 'Vòng tròn của bạn' : 'Your circle'}</div><div class="glass kin-wrap" data-base="${me.id}"></div></section>
     <section class="features" id="tiers">
       <header class="sec-head"><div class="eyebrow">Aster &amp; Hour</div><h2>${t('whereStart')}</h2><p>${t('whereSub')}</p></header>
       <div class="feature-grid">
@@ -438,14 +523,7 @@ async function renderHome() {
         ${card('obs soon', '#/observatory', 'art-observatory.webp', I.emblemObservatory(), t('tierIII'), 'The Observatory', t('observatoryDesc'), [t('fO1'), t('fO2'), t('fO3')], t('ctaPreview'), `<span class="status s-soon">${t('sSoon')}</span>`)}
       </div>
     </section>
-    <section class="passport">
-      <header class="sec-head left"><div class="eyebrow">${t('journey')}</div><h2>${esc(nameOf(me))}</h2><p>${t('passportSub')} <a href="#/profile/${me.id}" class="gold">${t('viewProfile')} ${I.icon.arrow}</a></p></header>
-      ${systemsHtml(me)}
-    </section>
-    <section class="kin-sec">
-      <header class="sec-head left"><div class="eyebrow">${getLang() === 'vi' ? 'Bốn nguyên tố' : 'The four elements'}</div><h2>${getLang() === 'vi' ? 'Ai giống bạn nhất?' : 'Who is most like you?'}</h2></header>
-      <div class="glass kin-wrap" data-base="${me.id}"></div>
-    </section>`, 'home');
+    `, 'home');
   mountKin(page);
   $$('.feature', page).forEach(c => c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }));
   $('[data-scroll]', page)?.addEventListener('click', (e) => { e.preventDefault(); document.getElementById('tiers')?.scrollIntoView({ behavior: 'smooth' }); });
@@ -492,7 +570,7 @@ async function renderProfile(id) {
     </section>
     ${systemsHtml(p)}
     ${insightsHtml(p)}
-    <div class="kin-sec card ins-box"><h4>${lang === 'vi' ? 'Ai giống nhất, ai khác nhất' : 'Most alike, most different'}</h4><div class="kin-wrap" data-base="${p.id}"></div></div>
+    <div class="kin-sec card ins-box"><div class="kin-wrap" data-base="${p.id}"></div></div>
     <div class="chartpair">
       <div class="card chartbox"><h4>${I.sigilTuvi()} ${t('chartTuvi')}${isAdmin() ? `<button type="button" class="chart-pen" data-field="tuvi" title="${getLang() === 'vi' ? 'Đổi ảnh' : 'Change picture'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}</h4><div class="frame empty" data-path="${esc(p.tuvi_chart_path || '')}">${I.sigilTuvi()}${t('chartMissing')}</div></div>
       <div class="card chartbox"><h4>${I.sigilAstro()} ${t('chartNatal')}${isAdmin() ? `<button type="button" class="chart-pen" data-field="natal" title="${getLang() === 'vi' ? 'Đổi ảnh' : 'Change picture'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}</h4><div class="frame empty" data-path="${esc(p.natal_chart_path || '')}">${I.sigilAstro()}${t('chartMissing')}</div></div>
