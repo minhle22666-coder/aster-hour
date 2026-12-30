@@ -427,7 +427,7 @@ function renderPeople() {
   const kinds = [['family', vi ? 'Gia đình' : 'Family', I.markFamily()], ['friend', vi ? 'Bạn bè' : 'Friends', I.markFriend()]];
   const inKind = (p, k) => (p.groups || []).some(g => g.kind === k);
   const card = (p) => { const a = (p.summary || {}).astrology || {}, n = (p.summary || {}).numerology || {};
-    return `<a class="pp-card" href="${p.can_view ? '#/profile/' + p.id : '#/connections'}">
+    return `<a class="pp-card" style="--d:${(p.id.charCodeAt(0) % 7) * -0.6}s" href="${p.can_view ? '#/profile/' + p.id : '#/connections'}">
       <span class="avatar">${avIn(p)}</span><span class="pp-nm">${esc(shortName(p))}</span>${shortName(p) !== nameOf(p) ? `<span class="pp-full">${esc(nameOf(p))}</span>` : ''}
       <span class="pp-tags">${a.sun ? `<span>${zodiacGlyph(a.sun)} ${esc(vi ? ZVI[a.sun] || a.sun : a.sun)}</span>` : ''}${n.life_path != null ? `<span>✧ ${n.life_path}</span>` : ''}</span>
       ${p.can_view ? '' : `<span class="pp-lock">${vi ? 'Chưa được chia sẻ' : 'Not shared'}</span>`}</a>`; };
@@ -446,7 +446,7 @@ async function renderProfile(id) {
   const chips = (p.groups || []).map(g => `<span class="chip ${g.kind}">${t(g.kind)}</span>`).join('');
   const page = shell(id === state.me.id ? '' : 'connections', `
     <section class="profile-head">
-      ${id === state.me.id ? `<button type="button" class="ava-edit" id="avaEdit" title="${getLang() === 'vi' ? 'Đổi ảnh đại diện' : 'Change portrait'}"><span class="avatar">${avIn(p)}</span><span class="ava-pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="ava-cap">${getLang() === 'vi' ? 'Đổi ảnh' : 'Change'}</span></button>` : `<span class="avatar">${avIn(p)}</span>`}
+      ${id === state.me.id ? `<button type="button" class="ava-edit" id="avaEdit" title="${getLang() === 'vi' ? 'Đổi ảnh đại diện' : 'Change portrait'}"><span class="avatar">${avIn(p)}</span><span class="ava-pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span></button>` : `<span class="avatar">${avIn(p)}</span>`}
       <div><div class="eyebrow">${t('profileOf')}</div><h1>${esc(nameOf(p))}</h1>
       <div class="meta">${p.full_name && p.full_name !== nameOf(p) ? esc(p.full_name) + ' · ' : ''}${born}</div><div style="margin-top:6px">${p.role === 'admin' ? `<span class="chip admin">${t('admin')}</span>` : ''}${chips}</div></div>
     </section>
