@@ -304,16 +304,19 @@ function kinMount(box, rows) {
     if (!bondCache.has(base)) bondCache.set(base, await rpc('get_bonds', { base }).catch(() => []));
     const bonds = bondCache.get(base) || [];
     if (!bonds.length) return `<p class="kin-empty" data-a>${vi ? 'Chưa đủ dữ liệu để đọc.' : 'Not enough data yet.'}</p>`;
-    return BOND_ORD.filter(k => bonds.some(b => b.role === k)).map(k => {
-      const t4 = BOND[k], ppl = bonds.filter(b => b.role === k).sort((x, y) => y.score - x.score).map(b => R(b.id)).filter(Boolean);
-      return row(fill(vi ? t4[0] : t4[2]), fill(vi ? t4[1] : t4[3]), ppl.map(r => chip(r)).join(''), 'r-bond');
-    }).join('').replace(/^/, '<div class="kin-grid">') + `</div><p class="kin-note" data-a>${vi ? 'Đọc từ góc giữa Mặt Trời, Mặt Trăng, Sao Thủy, Kim, Hỏa của hai lá số — chỉ để tham khảo cho vui.' : 'Read from the angles between the Sun, Moon, Mercury, Venus and Mars of two charts — just for fun.'}</p>`;
+    const top = bonds.filter(b => b.role !== 'companion').sort((x, y) => y.score - x.score).slice(0, 2), topIds = new Set(top.map(b => b.id));
+    const feat = top.map(b => { const r = R(b.id), t4 = BOND[b.role]; return r ? `<button type="button" class="kf" data-id="${r.id}" data-a><span class="kf-star"></span>${av(r)}<span class="kf-t"><b>${esc(r.short_name)}</b><em>${fill(vi ? t4[0] : t4[2])}</em><small>${fill(vi ? t4[1] : t4[3])}</small></span></button>` : ''; }).join('');
+    const rest = BOND_ORD.map(k => {
+      const t4 = BOND[k], ppl = bonds.filter(b => b.role === k && !topIds.has(b.id)).sort((x, y) => y.score - x.score).map(b => R(b.id)).filter(Boolean);
+      return ppl.length ? row(fill(vi ? t4[0] : t4[2]), fill(vi ? t4[1] : t4[3]), ppl.map(r => chip(r)).join(''), 'r-bond') : '';
+    }).join('');
+    return `<div class="kin-feat">${feat}</div>${rest}<p class="kin-note" data-a>${vi ? 'Đọc từ góc giữa Mặt Trời, Mặt Trăng, Sao Thủy, Kim, Hỏa của hai lá số — chỉ để tham khảo cho vui.' : 'Read from the angles between the Sun, Moon, Mercury, Venus and Mars of two charts — just for fun.'}</p>`;
   }
   function slideGaps() {
     const b = R(base), v = pvec(b);
     const thin = EKEYS.map((e, i) => [e, v[i]]).filter(([, x]) => x <= 0.17).sort((x, y) => x[1] - y[1]).slice(0, 3);
     const lbl = (e) => vi ? ELVI[e] : e;
-    const head = `<div class="kin-gap" data-a>${EKEYS.map((e, i) => `<span class="${v[i] <= 0.17 ? 'low' : ''}"><i style="background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></i>${lbl(e)} ${Math.round(v[i] * 100)}%</span>`).join('')}</div>`;
+    const head = `<div class="kin-gap" data-a>${EKEYS.map((e, i) => `<span class="${v[i] <= 0.17 ? 'low' : ''}"><em>${lbl(e)}</em><u><i style="width:${Math.round(v[i] * 100)}%;background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></i></u><b>${Math.round(v[i] * 100)}%</b></span>`).join('')}</div>`;
     if (!thin.length) return head + `<p class="kin-empty" data-a>${fill(vi ? 'Bốn nguyên tố của {w} khá cân bằng — không thiếu hẳn phần nào.' : 'The four elements are fairly balanced for {w} — nothing is really missing.')}</p>`;
     const body = thin.map(([e]) => {
       const i = EKEYS.indexOf(e);
@@ -350,14 +353,14 @@ function kinMount(box, rows) {
     box.querySelectorAll('[data-dot]').forEach((d, j) => d.classList.toggle('on', j === idx));
     const html = await SL[idx](); if (my !== token) return;
     const old = stage.querySelector('.kin-slide'); const h0 = stage.offsetHeight;
-    const nx = document.createElement('div'); nx.className = 'kin-slide entering'; nx.style.setProperty('--dir', dir);
+    if (old) { old.style.setProperty('--dir', dir); old.classList.add('leaving'); await new Promise(r => setTimeout(r, 280)); if (my !== token) return; old.remove(); }
+    const nx = document.createElement('div'); nx.className = `kin-slide entering s${idx}`; nx.style.setProperty('--dir', dir);
     nx.innerHTML = `<h4 class="ks-t" data-a><span class="ks-n">${idx + 1}/${SL.length}</span>${fill(titles[idx])}</h4>${html}`;
     nx.querySelectorAll('[data-a]').forEach((el, j) => el.style.setProperty('--i', Math.min(j, 12)));
-    if (old) { old.classList.add('leaving'); old.style.setProperty('--dir', dir); }
     stage.appendChild(nx);
     const h1 = nx.offsetHeight; stage.style.height = h0 + 'px'; void stage.offsetHeight; stage.style.height = h1 + 'px';
-    requestAnimationFrame(() => nx.classList.remove('entering'));
-    setTimeout(() => { old?.remove(); if (my === token) stage.style.height = ''; }, 700);
+    requestAnimationFrame(() => requestAnimationFrame(() => nx.classList.remove('entering')));
+    setTimeout(() => { if (my === token) stage.style.height = ''; }, 650);
     nx.querySelectorAll('[data-id]').forEach(el => el.addEventListener('click', () => { base = el.dataset.id; poke(); show(idx, 0); }));
     baseEl.querySelector('.kin-back')?.addEventListener('click', () => { base = me; poke(); show(idx, 0); });
   }
