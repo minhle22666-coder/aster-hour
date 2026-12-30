@@ -339,9 +339,8 @@ function kinMount(box, rows) {
   const SL = [slideBonds, slideGaps, slideAlike];
 
   box.innerHTML = `<div class="kin-top"><div class="kin-base"></div>
-      <div class="kin-nav"><button type="button" class="kn-b" data-go="-1" aria-label="prev"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <span class="kin-dots">${SL.map((_, i) => `<button type="button" data-dot="${i}"></button>`).join('')}</span>
-      <button type="button" class="kn-b" data-go="1" aria-label="next"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+      <div class="kin-nav"><span class="kin-dots">${SL.map((_, i) => `<button type="button" data-dot="${i}"></button>`).join('')}</span></div></div>
+    <div class="kin-edge l" data-go="-1" aria-label="prev"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div><div class="kin-edge r" data-go="1" aria-label="next"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
     <div class="kin-stage"><div class="kin-slide"></div></div><div class="kin-tap">${vi ? 'Chạm vào một người để nhìn từ phía họ.' : 'Tap someone to see it from their side.'}</div>`;
   const stage = box.querySelector('.kin-stage'), baseEl = box.querySelector('.kin-base');
   let token = 0;
@@ -522,9 +521,10 @@ async function renderHome() {
         <a class="btn btn-lux btn-lg" href="#/archive">${I.icon.book}<span>${t('ctaMyBook')}</span></a>
         <a class="btn btn-quiet btn-lg" href="#/profile/${me.id}">${I.icon.user}<span>${t('ctaPassport')}</span></a>
       </div>
-      <a class="scroll-cue" href="#tiers" data-scroll>${t('scroll')} ${I.icon.down}</a>
     </section>
+    <hr class="home-div">
     <section class="kin-sec"><div class="eyebrow">${getLang() === 'vi' ? 'Vòng tròn của bạn' : 'Your circle'}</div><div class="glass kin-wrap" data-base="${me.id}"></div></section>
+    <hr class="home-div">
     <section class="features" id="tiers">
       <header class="sec-head"><div class="eyebrow">Aster &amp; Hour</div><h2>${t('whereStart')}</h2><p>${t('whereSub')}</p></header>
       <div class="feature-grid">

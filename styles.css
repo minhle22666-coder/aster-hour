@@ -1580,3 +1580,13 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
 .kn-b { transition: box-shadow .3s, background .3s, transform .4s cubic-bezier(.2,.8,.2,1); }
 .kn-b[data-go="1"]:hover { transform: translateX(3px); } .kn-b[data-go="-1"]:hover { transform: translateX(-3px); }
 @media (prefers-reduced-motion: reduce) { .kin-slide.wipe { transition: none !important; } }
+/* v29 — tiny edge arrows: hover near a side to glide that way */
+.kin-wrap { overflow: visible; }
+.kin-edge { position: absolute; top: 0; bottom: 0; width: 46px; display: grid; place-items: center; cursor: pointer; z-index: 3; color: rgba(255,214,160,.45); transition: color .4s; }
+.kin-edge.l { left: -44px; } .kin-edge.r { right: -44px; }
+.kin-edge svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+.kin-edge:hover { color: #ffe2b8; }
+.kin-edge.l:hover svg { transform: translateX(-3px); } .kin-edge.r:hover svg { transform: translateX(3px); }
+.home-div { border: 0; height: 1px; margin: 5vh 0; background: linear-gradient(90deg, transparent, rgba(216,191,148,.35) 20%, rgba(216,191,148,.35) 80%, transparent); }
+.kin-sec:not(.card) { margin-bottom: 0; }
+@media (max-width: 900px) { .kin-edge { display: none; } }
