@@ -528,6 +528,7 @@ async function renderHome() {
         <a class="btn btn-lux btn-lg" href="#/archive">${I.icon.book}<span>${t('ctaMyBook')}</span></a>
         <a class="btn btn-quiet btn-lg" href="#/profile/${me.id}">${I.icon.user}<span>${t('ctaPassport')}</span></a>
       </div>
+      <div class="hero-more"><button type="button" id="heroReplay">${I.star4()} ${getLang() === 'vi' ? 'Xem lại đoạn mở đầu' : 'Replay the opening'}</button><a href="#tiers" data-scroll>${getLang() === 'vi' ? 'Tới ba tầng' : 'Go to the three tiers'} ${I.icon.down}</a></div>
     </section>
     <hr class="home-div">
     <section class="kin-sec"><div class="eyebrow">${getLang() === 'vi' ? 'Vòng tròn của bạn' : 'Your circle'}</div><div class="glass kin-wrap" data-base="${me.id}"></div></section>
@@ -543,6 +544,7 @@ async function renderHome() {
     `, 'home');
   mountKin(page);
   $$('.feature', page).forEach(c => c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }));
+  $('#heroReplay', page)?.addEventListener('click', () => playIntro(getLang()));
   $('[data-scroll]', page)?.addEventListener('click', (e) => { e.preventDefault(); document.getElementById('tiers')?.scrollIntoView({ behavior: 'smooth' }); });
   try {
     const { data: reps } = await sb.from('reports').select('id,kind,owner_id,partner_id,status');

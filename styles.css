@@ -1606,3 +1606,27 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
   .r-bond .kin-chip { width: auto; grid-template-columns: 24px 1fr; }
   .r-bond .kc-n { width: auto; max-width: 100%; }
 }
+/* v32 — hero sits in the middle of the first screen */
+.home-hero { min-height: calc(100vh - 86px); padding: 0 0 6vh; justify-content: center; }
+.hero-more { display: flex; align-items: center; gap: 22px; margin-top: 26px; font: italic 14px var(--serif, serif); }
+.hero-more button, .hero-more a { display: inline-flex; align-items: center; gap: 7px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--mute); text-decoration: none; transition: color .3s; font: inherit; }
+.hero-more svg { width: 13px; height: 13px; color: var(--gold); }
+.hero-more button:hover, .hero-more a:hover { color: #ffe2b8; }
+/* every person lives in a fixed slot, so avatars line up down the rows on all three pages */
+.kin-slide .kin-list { display: grid; grid-template-columns: repeat(auto-fill, 168px); gap: 4px 10px; overflow: visible; flex-wrap: nowrap; }
+.kin-slide .kin-chip { width: 168px; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 3px 6px 3px 3px; justify-items: start; }
+.kin-slide .kc-n { width: auto; max-width: 100%; text-align: left; }
+.r-bond .kin-list { grid-template-columns: repeat(auto-fill, 330px); }
+.r-bond .kin-chip { width: 330px; grid-template-columns: 26px 84px 1fr; }
+.r-bond .kc-n { width: 84px; }
+.r-bond .kc-tags { margin: 0; }
+@media (max-width: 640px) {
+  .kin-slide .kin-list, .r-bond .kin-list { grid-template-columns: 1fr 1fr; }
+  .kin-slide .kin-chip, .r-bond .kin-chip { width: auto; grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .r-bond .kc-n { width: auto; }
+}
+.kin-slide .kin-chip { grid-template-columns: 26px auto auto; justify-content: start; }
+.kin-slide .kc-n { max-width: 104px; }
+.r-bond .kin-chip { grid-template-columns: 26px auto auto; }
+.r-bond .kc-n { width: auto; max-width: 96px; }
+@media (max-width: 640px) { .kin-slide .kin-chip, .r-bond .kin-chip { grid-template-columns: 24px auto auto; } .kin-slide .kc-n { max-width: 90px; } }
