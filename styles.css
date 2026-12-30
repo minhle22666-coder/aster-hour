@@ -1590,3 +1590,9 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
 .home-div { border: 0; height: 1px; margin: 5vh 0; background: linear-gradient(90deg, transparent, rgba(216,191,148,.35) 20%, rgba(216,191,148,.35) 80%, transparent); }
 .kin-sec:not(.card) { margin-bottom: 0; }
 @media (max-width: 900px) { .kin-edge { display: none; } }
+/* v30 — extra bond tags */
+.kc-tags { display: inline-flex; gap: 4px; margin-left: 2px; }
+.kc-tags span { font: italic 11px/1 var(--serif, serif); color: rgba(255,214,160,.72); padding: 3px 7px; border-radius: 99px; border: 1px solid rgba(216,191,148,.2); white-space: nowrap; }
+.kf-t .kc-tags { margin: 5px 0 0; }
+.r-bond .kin-chip { flex-wrap: wrap; }
+@media (max-width: 640px) { .r-bond .kc-tags { display: none; } }

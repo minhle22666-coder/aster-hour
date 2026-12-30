@@ -278,13 +278,19 @@ const BOND = {
   soul: ['Hiểu không cần nói', 'Cảm xúc cùng một nhịp, nhìn là hiểu', 'Gets it without words', 'Feelings move to the same beat'],
   calm: ['Chốn bình yên', 'Ở cạnh thấy nhẹ lòng, dễ chịu', 'A calm place', 'Being around them simply feels easy'],
   heart: ['Cùng cách thương', 'Quan tâm và thể hiện tình cảm theo cùng một kiểu', 'Same way of caring', 'Show care and affection the same way'],
-  spark: ['Người tiếp lửa', 'Mang năng lượng {w} đang thiếu, kéo ra khỏi vùng quen', 'The spark', 'Brings the energy {w} lacks, pulls out of old habits'],
+  spark: ['Người tiếp lửa', 'Mang nguyên tố {w} đang thiếu, kéo ra khỏi vùng quen', 'The spark', 'Brings the element {w} lack, pulls out of old habits'],
   wavelength: ['Nói chuyện hợp gu', 'Nghĩ nhanh như nhau, nói là bắt sóng', 'Same wavelength', 'Talk flows, ideas click'],
   drive: ['Cùng nhịp làm việc', 'Hành động và quyết định cùng một tốc độ', 'Same pace', 'Act and decide at the same speed'],
   grow: ['Cùng nhau trưởng thành', 'Hay khác ý, nhưng nhờ vậy cả hai đều lớn lên', 'Growing together', 'Often disagree — and that is how both grow'],
+  protector: ['Người che chở', 'Mặt Trăng của họ sưởi ấm Mặt Trời của {w}: hay để ý, chăm lo', 'The protector', 'Their Moon warms {w}r Sun: they look out for you'],
+  lift: ['Người tiếp thêm tự tin', 'Mặt Trời của họ chiếu vào Mặt Trăng của {w}: ở cạnh thấy mình tốt hơn', 'Lifts you up', 'Their Sun lights {w}r Moon: you feel braver around them'],
+  firstsight: ['Hợp từ lần đầu', 'Cung Mọc hòa nhau: gặp là thấy quen, dễ mở lời', 'Clicked from the start', 'Rising signs agree: easy from the first hello'],
+  motivator: ['Người tiếp sức', 'Sao Hỏa của họ đẩy Mặt Trời của {w}: rủ làm, rủ đi, rủ thử', 'Gets you moving', 'Their Mars pushes {w}r Sun: they get you to act'],
+  muse: ['Nguồn cảm hứng', 'Sao Kim của họ chạm vào cách {w} nghĩ: gợi ý tưởng, gu đẹp', 'The muse', 'Their Venus touches how {w} think: ideas and taste'],
+  newview: ['Người mở góc nhìn mới', 'Sao Thủy lệch nhau: nghĩ khác, nhờ vậy thấy thêm một phía', 'New perspectives', 'Mercuries clash: they think differently, so you see more'],
   companion: ['Bạn đồng hành', 'Không ồn ào, một mối quan hệ tự nhiên và bền', 'Easy companion', 'Quiet, natural and steady'],
 };
-const BOND_ORD = ['mirror', 'opposite', 'soul', 'calm', 'heart', 'spark', 'wavelength', 'drive', 'grow', 'companion'];
+const BOND_ORD = ['mirror', 'opposite', 'soul', 'protector', 'lift', 'heart', 'calm', 'firstsight', 'spark', 'motivator', 'muse', 'wavelength', 'newview', 'drive', 'grow', 'companion'];
 const EGIFT = { Fire: ['nhiệt huyết, dám làm', 'drive and courage'], Earth: ['sự vững vàng, thực tế', 'steadiness and realism'], Air: ['sự nhẹ nhõm, nhiều ý tưởng', 'lightness and ideas'], Water: ['cảm xúc, sự thấu hiểu', 'feeling and empathy'] };
 const bondCache = new Map();
 const pvec = (r) => [r.pfire, r.pearth, r.pair, r.pwater].map(x => Number(x) || 0);
@@ -300,17 +306,18 @@ function kinMount(box, rows) {
   const chip = (r, extra = '') => `<button type="button" class="kin-chip" data-id="${r.id}">${av(r)}<span class="kc-n">${esc(r.short_name)}${r.id === me ? ` <i>(${vi ? 'bạn' : 'you'})</i>` : ''}</span>${extra}</button>`;
   const row = (lab, sub, list, cls = '') => `<div class="kin-row ${cls}" data-a><div class="kr-l"><b>${lab}</b>${sub ? `<small>${sub}</small>` : ''}</div><div class="kin-list">${list}</div></div>`;
 
+  const tagsOf = (b) => (b.tags || []).length ? `<span class="kc-tags">${b.tags.filter(k => BOND[k]).map(k => `<span title="${esc(fill(vi ? BOND[k][1] : BOND[k][3]))}">${esc(fill(vi ? BOND[k][0] : BOND[k][2]))}</span>`).join('')}</span>` : '';
   async function slideBonds() {
-    if (!bondCache.has(base)) bondCache.set(base, await rpc('get_bonds', { base }).catch(() => []));
+    if (!bondCache.has(base)) bondCache.set(base, await rpc('get_bonds_v2', { base }).catch(() => []));
     const bonds = bondCache.get(base) || [];
     if (!bonds.length) return `<p class="kin-empty" data-a>${vi ? 'Chưa đủ dữ liệu để đọc.' : 'Not enough data yet.'}</p>`;
     const top = bonds.filter(b => b.role !== 'companion').sort((x, y) => y.score - x.score).slice(0, 2), topIds = new Set(top.map(b => b.id));
-    const feat = top.map(b => { const r = R(b.id), t4 = BOND[b.role]; return r ? `<button type="button" class="kf" data-id="${r.id}" data-a><span class="kf-star"></span>${av(r)}<span class="kf-t"><b>${esc(r.short_name)}</b><em>${fill(vi ? t4[0] : t4[2])}</em><small>${fill(vi ? t4[1] : t4[3])}</small></span></button>` : ''; }).join('');
+    const feat = top.map(b => { const r = R(b.id), t4 = BOND[b.role]; return r ? `<button type="button" class="kf" data-id="${r.id}" data-a><span class="kf-star"></span>${av(r)}<span class="kf-t"><b>${esc(r.short_name)}</b><em>${fill(vi ? t4[0] : t4[2])}</em><small>${fill(vi ? t4[1] : t4[3])}</small>${tagsOf(b)}</span></button>` : ''; }).join('');
     const rest = BOND_ORD.map(k => {
-      const t4 = BOND[k], ppl = bonds.filter(b => b.role === k && !topIds.has(b.id)).sort((x, y) => y.score - x.score).map(b => R(b.id)).filter(Boolean);
-      return ppl.length ? row(fill(vi ? t4[0] : t4[2]), fill(vi ? t4[1] : t4[3]), ppl.map(r => chip(r)).join(''), 'r-bond') : '';
+      const t4 = BOND[k], ppl = bonds.filter(b => b.role === k && !topIds.has(b.id)).sort((x, y) => y.score - x.score).map(b => [R(b.id), b]).filter(x => x[0]);
+      return ppl.length ? row(fill(vi ? t4[0] : t4[2]), fill(vi ? t4[1] : t4[3]), ppl.map(([r, b]) => chip(r, tagsOf(b))).join(''), 'r-bond') : '';
     }).join('');
-    return `<div class="kin-feat">${feat}</div>${rest}<p class="kin-note" data-a>${vi ? 'Đọc từ góc giữa Mặt Trời, Mặt Trăng, Sao Thủy, Kim, Hỏa của hai lá số — chỉ để tham khảo cho vui.' : 'Read from the angles between the Sun, Moon, Mercury, Venus and Mars of two charts — just for fun.'}</p>`;
+    return `<div class="kin-feat">${feat}</div>${rest}<p class="kin-note" data-a>${vi ? 'Đọc từ góc giữa Mặt Trời, Mặt Trăng, Sao Thủy, Kim, Hỏa và cung Mọc của hai lá số — chỉ để tham khảo cho vui.' : 'Read from the angles between the Sun, Moon, Mercury, Venus, Mars and Ascendant of two charts — just for fun.'}</p>`;
   }
   function slideGaps() {
     const b = R(base), v = pvec(b);
