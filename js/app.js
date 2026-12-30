@@ -353,8 +353,8 @@ function kinMount(box, rows) {
     box.querySelectorAll('[data-dot]').forEach((d, j) => d.classList.toggle('on', j === idx));
     const html = await SL[idx](); if (my !== token) return;
     const old = stage.querySelector('.kin-slide'); const h0 = stage.offsetHeight;
-    if (old) { old.style.setProperty('--dir', dir); old.classList.add('leaving'); await new Promise(r => setTimeout(r, 280)); if (my !== token) return; old.remove(); }
-    const nx = document.createElement('div'); nx.className = `kin-slide entering s${idx}`; nx.style.setProperty('--dir', dir);
+    if (old) { old.style.setProperty('--dir', dir); old.classList.add('leaving'); if (dir) old.classList.add('wipe'); await new Promise(r => setTimeout(r, dir ? 420 : 280)); if (my !== token) return; old.remove(); }
+    const nx = document.createElement('div'); nx.className = `kin-slide entering s${idx}${dir ? ' wipe' : ''}`; nx.style.setProperty('--dir', dir);
     nx.innerHTML = `<h4 class="ks-t" data-a><span class="ks-n">${idx + 1}/${SL.length}</span>${fill(titles[idx])}</h4>${html}`;
     nx.querySelectorAll('[data-a]').forEach((el, j) => el.style.setProperty('--i', Math.min(j, 12)));
     stage.appendChild(nx);
@@ -365,7 +365,14 @@ function kinMount(box, rows) {
     baseEl.querySelector('.kin-back')?.addEventListener('click', () => { base = me; poke(); show(idx, 0); });
   }
   const poke = () => { hold = Date.now() + 25000; };
-  box.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { poke(); show(idx + Number(b.dataset.go), Number(b.dataset.go)); }));
+  // hovering an arrow glides one page that way (mouse only; the people inside never trigger it)
+  let hoverAt = 0;
+  box.querySelectorAll('[data-go]').forEach(b => {
+    const d = Number(b.dataset.go); let t = null;
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse') return; t = setTimeout(() => { hoverAt = Date.now(); poke(); show(idx + d, d); }, 220); });
+    b.addEventListener('pointerleave', () => clearTimeout(t));
+    b.addEventListener('click', () => { if (Date.now() - hoverAt < 1500) return; poke(); show(idx + d, d); });
+  });
   box.querySelectorAll('[data-dot]').forEach(b => b.addEventListener('click', () => { const j = Number(b.dataset.dot); if (j !== idx) { poke(); show(j, j > idx ? 1 : -1); } }));
   box.addEventListener('pointerenter', () => { hovered = true; }); box.addEventListener('pointerleave', () => { hovered = false; });
   box.addEventListener('touchstart', poke, { passive: true });
