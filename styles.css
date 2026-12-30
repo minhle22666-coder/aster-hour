@@ -1596,3 +1596,13 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
 .kf-t .kc-tags { margin: 5px 0 0; }
 .r-bond .kin-chip { flex-wrap: wrap; }
 @media (max-width: 640px) { .r-bond .kc-tags { display: none; } }
+/* v31 — bond rows: every person sits in a fixed-width slot so avatars line up row to row */
+.r-bond .kin-list { display: grid; grid-template-columns: repeat(auto-fill, 340px); gap: 4px 12px; overflow: visible; }
+.r-bond .kin-chip { width: 340px; display: grid; grid-template-columns: 26px 118px 1fr; align-items: center; gap: 8px; padding: 3px 6px 3px 3px; flex-wrap: nowrap; justify-items: start; }
+.r-bond .kc-n { max-width: 118px; width: 118px; text-align: left; }
+.r-bond .kc-tags { margin: 0; overflow: hidden; }
+@media (max-width: 640px) {
+  .r-bond .kin-list { grid-template-columns: 1fr 1fr; }
+  .r-bond .kin-chip { width: auto; grid-template-columns: 24px 1fr; }
+  .r-bond .kc-n { width: auto; max-width: 100%; }
+}
