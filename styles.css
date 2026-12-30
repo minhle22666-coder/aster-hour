@@ -1333,3 +1333,36 @@ body.reading #bg, body.reading #sky, body.reading #glint, body.reading #app, bod
 .pp-lock { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--mute); }
 @media (max-width: 560px) { .pp-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .pp-card { padding: 16px 10px 14px; } .pp-card .avatar { width: 60px; height: 60px; } .pp-nm { font-size: 19px; } }
 .ava-edit { --av: 88px; } .ava-pen { top: calc(var(--av) - 32px); right: -4px; }
+
+/* ---------- v23 ---------- */
+/* the account menu: you, on one line, opening your profile */
+#userMenu .m-me { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 0 0 6px; border-radius: 14px; border-bottom: 0; background: rgba(255,194,122,.05); border: 1px solid rgba(255,194,122,.14); white-space: nowrap; }
+#userMenu .m-me:hover { background: rgba(255,194,122,.1); }
+#userMenu .m-me .avatar.xs { width: 40px; height: 40px; font-size: 14px; flex: none; display: inline-grid; place-items: center; }
+#userMenu .m-me-t { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+#userMenu .m-me-t b { font: 400 18px var(--ny); color: var(--ivory); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#userMenu .m-me-t small { font-size: 12px; color: var(--mute); letter-spacing: .04em; margin-top: 2px; }
+#userMenu .m-me-go { color: var(--gold); opacity: .6; } #userMenu .m-me-go svg { width: 16px; height: 16px; }
+#userMenu { min-width: 260px; }
+/* the online list steps back while the menu is open */
+#onlineDock { transition: opacity .25s ease; }
+body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
+/* the pen on your portrait: small, light, never covering the picture */
+.ava-pen { width: 24px; height: 24px; right: -6px; top: calc(var(--av) - 22px); color: var(--gold-hi); background: rgba(8,12,24,.82); box-shadow: 0 0 0 1px rgba(216,191,148,.55); }
+.ava-pen svg { width: 13px; height: 13px; }
+.ava-edit:hover .ava-pen { box-shadow: 0 0 0 1px #ffc27a, 0 0 10px rgba(255,170,90,.4); color: #ffe2b8; }
+.ava-cap { font-size: 12px; opacity: .6; }
+/* phones: the three system cards stay compact */
+@media (max-width: 760px) {
+  .systems { gap: 12px; }
+  .sys { padding: 16px 18px 14px; }
+  .sys .sigil { width: 36px; height: 36px; position: absolute; right: 16px; top: 16px; }
+  .sys h3 { font-size: 21px; margin-top: 0; }
+  .sys .s-sub { font-size: 13px; margin-bottom: 10px; padding-right: 44px; }
+  .sys dl { gap: 4px 12px; font-size: 14.5px; }
+  .sys dd { font-size: 17px; }
+  .sys .sys-art { width: 180px !important; opacity: .06 !important; }
+  .row-note { font-size: 12.5px; }
+  .row-ico { width: 18px; height: 18px; font-size: 10px; }
+}
+#userMenu { background: linear-gradient(180deg, #0d1224, #080b17) !important; }

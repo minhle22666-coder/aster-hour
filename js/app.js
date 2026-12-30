@@ -215,8 +215,7 @@ function shell(active, inner, scene = 'home') {
       <div style="position:relative">
         <button class="userbtn" type="button" id="userBtn" aria-haspopup="true" aria-label="${t('profile')}"><span class="avatar ring"><span>${avIn(me)}</span></span></button>
         <div class="menu card" id="userMenu">
-          <div class="who">${esc(nameOf(me))}<div class="mute" style="font-size:13px;font-family:var(--serif)">${isAdmin() ? t('admin') : t('member')}</div></div>
-          <a href="#/profile/${me.id}" class="m-main">${I.icon.user} ${getLang() === 'vi' ? 'Hồ sơ của tôi' : 'My profile'}</a>
+          <a class="m-me" href="#/profile/${me.id}" title="${getLang() === 'vi' ? 'Hồ sơ của tôi' : 'My profile'}"><span class="avatar xs">${avIn(me)}</span><span class="m-me-t"><b>${esc(nameOf(me))}</b><small>${isAdmin() ? t('admin') : t('member')} · ${getLang() === 'vi' ? 'Hồ sơ của tôi' : 'My profile'}</small></span><span class="m-me-go">${I.icon.arrow}</span></a>
           <a href="#/settings">${I.icon.gear} ${t('settings')}</a>
           <a href="#/people">${I.icon.link} ${getLang() === 'vi' ? 'Hồ sơ bạn bè & người thân' : 'Friends’ profiles'}</a>
           ${isAdmin() ? `<a href="#/admin">${I.icon.desk} ${t('navAdmin')}</a>` : ''}
