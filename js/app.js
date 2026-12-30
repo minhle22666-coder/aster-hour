@@ -259,27 +259,38 @@ const ELG = { Fire: ['#ff3d1f', '#ffb066'], Earth: ['#4a3a2c', '#9a8672'], Air: 
 // smooth line through points
 const smooth = (pts) => pts.map((p, i) => { if (!i) return `M${p[0]},${p[1]}`; const p0 = pts[i - 2] || pts[i - 1], p1 = pts[i - 1], p3 = pts[i + 1] || p; const c1 = [p1[0] + (p[0] - p0[0]) / 6, p1[1] + (p[1] - p0[1]) / 6], c2 = [p[0] - (p3[0] - p1[0]) / 6, p[1] - (p3[1] - p1[1]) / 6]; return `C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p[0]},${p[1]}`; }).join(' ');
 
-// element mix of a chart as shares that add up to 1
-const elemVec = (q) => { const m = ((q.summary || {}).planets || []).filter(x => !['Chiron', 'North Node'].includes(x.name)); if (!m.length) return null; return Object.keys(ELEM).map(e => m.filter(x => ELEM[e].includes(x.sign)).length / m.length); };
-// likeness of two mixes: 1 minus half the total difference (0 = nothing shared, 1 = the same mix),
-// with a small bonus when the Suns share an element and a small penalty when they sit in opposing ones (fire–water, earth–air)
+// four-element likeness between everyone (get_elements returns only names, avatars and element shares — no birth data)
+const EKEYS = ['Fire', 'Earth', 'Air', 'Water'];
+const OPP = { Fire: 'Water', Water: 'Fire', Earth: 'Air', Air: 'Earth' };
+const evec = (r) => [r.fire, r.earth, r.air, r.water].map(Number);
+// 1 minus half the total gap between the two mixes (same mix = 100%, nothing shared = 0%),
+// plus 6 points when the Suns share an element, minus 6 when they sit in opposing ones
 function kinScore(a, b) {
-  const va = elemVec(a), vb = elemVec(b); if (!va || !vb) return null;
+  const va = evec(a), vb = evec(b);
   let sim = 1 - va.reduce((t, x, i) => t + Math.abs(x - vb[i]), 0) / 2;
-  const el = (z) => Object.keys(ELEM).find(e => ELEM[e].includes(z)), sa = el((a.summary.astrology || {}).sun), sbb = el((b.summary.astrology || {}).sun);
-  const OPP = { Fire: 'Water', Water: 'Fire', Earth: 'Air', Air: 'Earth' };
-  if (sa && sbb) sim += sa === sbb ? 0.06 : OPP[sa] === sbb ? -0.06 : 0;
+  if (a.sun_el && b.sun_el) sim += a.sun_el === b.sun_el ? 0.06 : OPP[a.sun_el] === b.sun_el ? -0.06 : 0;
   return Math.max(0, Math.min(1, sim));
 }
-function kinHtml(p) {
-  const vi = getLang() === 'vi';
-  const scored = state.people.filter(q => q.id !== p.id).map(q => ({ q, s: kinScore(p, q) })).filter(x => x.s != null);
-  if (!scored.length) return '';
-  const desc = [...scored].sort((a, b) => b.s - a.s), k = Math.min(3, Math.ceil(desc.length / 2));
-  const near = desc.slice(0, k), far = desc.slice(k).reverse().slice(0, 3);
-  const item = (x) => `<a class="kin" href="${x.q.can_view ? '#/profile/' + x.q.id : '#/people'}"><span class="avatar xs">${avIn(x.q)}</span><span class="kin-n">${esc(shortName(x.q))}</span><span class="kin-s">${Math.round(x.s * 100)}%</span></a>`;
-  return `<div class="kin-box${far.length ? '' : ' one'}"><div class="kin-col"><h5>${vi ? 'Giống nhất' : 'Most alike'}</h5>${near.map(item).join('')}</div>${far.length ? `<div class="kin-col far"><h5>${vi ? 'Khác nhất' : 'Most different'}</h5>${far.map(item).join('')}</div>` : ''}
-    <p class="kin-why">${vi ? 'So tỉ lệ bốn nguyên tố giữa hai lá số; cùng nguyên tố Mặt Trời được cộng thêm, nguyên tố đối nghịch (Lửa–Nước, Đất–Khí) bị trừ bớt.' : 'Compares the four-element mix of two charts; a Sun in the same element adds a little, opposing elements (fire–water, earth–air) take a little away.'}</p></div>`;
+function kinRender(box, rows, baseId) {
+  const vi = getLang() === 'vi', base = rows.find(r => r.id === baseId); if (!base) { box.innerHTML = ''; return; }
+  const me = state.me.id, av = (r) => `<span class="avatar">${avIn({ avatar: r.avatar, display_name: r.short_name })}</span>`;
+  const desc = rows.filter(r => r.id !== baseId).map(r => ({ r, s: kinScore(base, r) })).sort((x, y) => y.s - x.s);
+  const n = desc.length, ka = n ? Math.max(1, Math.round(n / 3)) : 0, kd = n > 1 ? Math.max(1, Math.round(n / 3)) : 0;
+  const groups = [[vi ? 'Giống nhất' : 'Most alike', 'al', desc.slice(0, ka)], [vi ? 'Trung tính' : 'Neutral', 'ne', desc.slice(ka, n - kd)], [vi ? 'Khác nhất' : 'Most different', 'di', desc.slice(n - kd).reverse()]].filter(g => g[2].length);
+  const chip = (x) => `<button type="button" class="kin-chip" data-id="${x.r.id}" title="${esc(x.r.short_name)}">${av(x.r)}<span class="kc-n">${esc(x.r.short_name)}${x.r.id === me ? ` <i>(${vi ? 'bạn' : 'you'})</i>` : ''}</span><span class="kc-s">${Math.round(x.s * 100)}%</span></button>`;
+  const v = evec(base);
+  box.innerHTML = `<div class="kin-head">${av(base)}<div class="kin-who"><small>${vi ? 'Đang so sánh từ' : 'Comparing from'}</small><b>${esc(base.short_name)}${base.id === me ? ` <i>(${vi ? 'bạn' : 'you'})</i>` : ''}</b></div>
+      ${base.id !== me ? `<button type="button" class="kin-back" data-id="${me}">↺ ${vi ? 'Về tôi' : 'Back to me'}</button>` : ''}</div>
+    <div class="kin-mix">${EKEYS.map((e, i) => `<span class="km" style="flex:${Math.max(v[i], 0.0001)};background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></span>`).join('')}</div>
+    <div class="kin-legend">${EKEYS.map((e, i) => `<span><i style="background:${ELG[e][1]}"></i>${vi ? ELVI[e] : e} ${Math.round(v[i] * 100)}%</span>`).join('')}</div>
+    ${groups.map(([l, k, xs]) => `<div class="kin-row k-${k}"><h5>${l}</h5><div class="kin-list">${xs.map(chip).join('')}</div></div>`).join('')}
+    <p class="kin-why">${vi ? 'Chạm vào một người để lấy họ làm gốc so sánh. Điểm = mức trùng tỉ lệ bốn nguyên tố; cùng nguyên tố Mặt Trời được cộng thêm, nguyên tố đối nghịch (Lửa–Nước, Đất–Khí) bị trừ bớt.' : 'Tap someone to compare from them. Score = how much the four-element mixes overlap; a Sun in the same element adds a little, opposing elements (fire–water, earth–air) take a little away.'}</p>`;
+  box.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { kinRender(box, rows, b.dataset.id); box.classList.remove('kin-flash'); void box.offsetWidth; box.classList.add('kin-flash'); }));
+}
+async function mountKin(page) {
+  const boxes = $$('.kin-wrap', page); if (!boxes.length) return;
+  try { const rows = await rpc('get_elements'); if (!page.isConnected) return; boxes.forEach(b => rows?.length > 1 ? kinRender(b, rows, b.dataset.base) : b.closest('.kin-sec')?.remove()); }
+  catch (e) { console.warn(e); boxes.forEach(b => b.closest('.kin-sec')?.remove()); }
 }
 
 function insightsHtml(p) {
@@ -296,7 +307,7 @@ function insightsHtml(p) {
     out += `<div class="card ins-box ins-el"><h4>${vi ? 'Bốn nguyên tố trong lá số' : 'The four elements in the chart'}</h4>
       <p class="ins-sub2">${vi ? `Tỉ lệ ${tot} hành tinh chính rơi vào từng nguyên tố.` : `How the ${tot} main planets fall across the elements.`}</p>
       ${Object.keys(ELEM).map(e => { const v = Math.round(main.filter(q => ELEM[e].includes(q.sign)).length / tot * 100);
-        return `<div class="el-line"><span class="el-name">${vi ? ELVI[e] : e}</span><span class="el-track"><b style="width:${v}%;background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></b></span><span class="el-pc">${v}%</span></div>`; }).join('')}${kinHtml(p)}</div>`;
+        return `<div class="el-line"><span class="el-name">${vi ? ELVI[e] : e}</span><span class="el-track"><b style="width:${v}%;background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></b></span><span class="el-pc">${v}%</span></div>`; }).join('')}</div>`;
   }
 
   // 3 — the nine-year numerology cycle
@@ -429,7 +440,12 @@ async function renderHome() {
     <section class="passport">
       <header class="sec-head left"><div class="eyebrow">${t('journey')}</div><h2>${esc(nameOf(me))}</h2><p>${t('passportSub')} <a href="#/profile/${me.id}" class="gold">${t('viewProfile')} ${I.icon.arrow}</a></p></header>
       ${systemsHtml(me)}
+    </section>
+    <section class="kin-sec">
+      <header class="sec-head left"><div class="eyebrow">${getLang() === 'vi' ? 'Bốn nguyên tố' : 'The four elements'}</div><h2>${getLang() === 'vi' ? 'Ai giống bạn nhất?' : 'Who is most like you?'}</h2></header>
+      <div class="glass kin-wrap" data-base="${me.id}"></div>
     </section>`, 'home');
+  mountKin(page);
   $$('.feature', page).forEach(c => c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }));
   $('[data-scroll]', page)?.addEventListener('click', (e) => { e.preventDefault(); document.getElementById('tiers')?.scrollIntoView({ behavior: 'smooth' }); });
   try {
@@ -475,11 +491,12 @@ async function renderProfile(id) {
     </section>
     ${systemsHtml(p)}
     ${insightsHtml(p)}
+    <div class="kin-sec card ins-box"><h4>${lang === 'vi' ? 'Ai giống nhất, ai khác nhất' : 'Most alike, most different'}</h4><div class="kin-wrap" data-base="${p.id}"></div></div>
     <div class="chartpair">
       <div class="card chartbox"><h4>${I.sigilTuvi()} ${t('chartTuvi')}${isAdmin() ? `<button type="button" class="chart-pen" data-field="tuvi" title="${getLang() === 'vi' ? 'Đổi ảnh' : 'Change picture'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}</h4><div class="frame empty" data-path="${esc(p.tuvi_chart_path || '')}">${I.sigilTuvi()}${t('chartMissing')}</div></div>
       <div class="card chartbox"><h4>${I.sigilAstro()} ${t('chartNatal')}${isAdmin() ? `<button type="button" class="chart-pen" data-field="natal" title="${getLang() === 'vi' ? 'Đổi ảnh' : 'Change picture'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}</h4><div class="frame empty" data-path="${esc(p.natal_chart_path || '')}">${I.sigilAstro()}${t('chartMissing')}</div></div>
     </div>`, 'plain');
-  bindCharts(page);
+  bindCharts(page); mountKin(page);
   page.querySelector('#avaEdit')?.addEventListener('click', () => askAvatar(true));
   // a family member's book can be opened from their profile
   sb.from('reports').select('id').eq('kind', 'archive').eq('owner_id', p.id).eq('status', 'published').limit(1).then(({ data }) => {

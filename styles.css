@@ -1405,3 +1405,41 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
 @media (max-width: 640px) { .kin-box { grid-template-columns: 1fr; } .sys dl { row-gap: 8px; } }
 .sys .row-val { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; line-height: 26px; }
 .sys .row-val .num { line-height: 26px; position: relative; top: 2px; }
+/* v24 — four-element likeness: three compact lines */
+.kin-sec { margin-top: 34px; }
+.home .kin-sec, .kin-sec:not(.card) { max-width: 1180px; margin-left: auto; margin-right: auto; }
+.kin-wrap.glass { padding: 22px 24px 18px; }
+.kin-head { display: flex; align-items: center; gap: 12px; }
+.kin-head .avatar { width: 40px; height: 40px; flex: none; }
+.kin-who { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.kin-who small { font: italic 12.5px var(--serif, serif); color: var(--mute); }
+.kin-who b { font: 400 20px var(--ny, serif); color: var(--ivory); }
+.kin-who i, .kc-n i { font-style: italic; font-weight: 400; color: var(--mute); font-size: .78em; }
+.kin-back { margin-left: auto; background: none; border: 1px solid rgba(216,191,148,.3); color: var(--gold-hi); border-radius: 999px; padding: 5px 12px; font: 13px var(--serif, serif); cursor: pointer; }
+.kin-back:hover { box-shadow: 0 0 10px rgba(255,170,90,.3); }
+.kin-mix { display: flex; height: 7px; border-radius: 99px; overflow: hidden; margin: 14px 0 7px; gap: 2px; background: rgba(255,255,255,.04); }
+.kin-mix .km { min-width: 0; }
+.kin-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--mute); margin-bottom: 8px; }
+.kin-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.kin-row { display: grid; grid-template-columns: 118px 1fr; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid rgba(216,191,148,.1); }
+.kin-row h5 { margin: 0; font: 500 11px var(--serif, serif); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.kin-row.k-ne h5 { color: var(--mute); }
+.kin-row.k-di h5 { color: #9fb8ff; }
+.kin-list { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+.kin-list::-webkit-scrollbar { display: none; }
+.kin-chip { flex: none; width: 74px; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; padding: 4px 2px; cursor: pointer; color: var(--ivory); border-radius: 12px; transition: background .25s; }
+.kin-chip:hover { background: rgba(255,255,255,.04); }
+.kin-chip .avatar { width: 36px; height: 36px; font-size: 12px; border: 0; transition: box-shadow .3s; }
+.kin-chip:hover .avatar { box-shadow: 0 0 12px rgba(255,190,120,.45); }
+.kc-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; line-height: 1.2; }
+.kc-s { font: 500 12px var(--serif, serif); color: #ffc27a; line-height: 1; }
+.k-ne .kc-s { color: var(--mute); }
+.k-di .kc-s { color: #9fb8ff; }
+.kin-wrap .kin-why { margin: 8px 0 0; font: italic 12px/1.4 var(--serif, serif); color: var(--mute); }
+.kin-flash { animation: kinIn .45s ease; }
+@keyframes kinIn { from { opacity: .35; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (max-width: 640px) {
+  .kin-wrap.glass { padding: 16px 14px 14px; }
+  .kin-row { grid-template-columns: 1fr; gap: 4px; padding: 8px 0 4px; }
+  .kin-chip { width: 64px; }
+}
