@@ -95,6 +95,25 @@ export function readBook(html) {
     if (yearly && rows.length > best.length) best = rows;
   });
   if (best.length) out.years = best;
+  // the numerology cycle (personal year) and the ten-year Tử Vi periods
+  doc.querySelectorAll('.lcov').forEach(ov => {
+    const cols = [...ov.querySelectorAll('.lcol')];
+    const py = cols.map(b => { const sp = [...b.querySelectorAll('.tip > span')].find(x => /personal year/i.test(txt(x.querySelector('.en')))); return sp ? { y: +b.getAttribute('aria-label'), py: +txt(sp.querySelector(':scope > b')) } : null; }).filter(Boolean);
+    if (py.length > 3 && !out.pyears) out.pyears = py;
+    const dec = cols.map(b => {
+      const y = +b.getAttribute('aria-label'); const r = { y };
+      b.querySelectorAll('.tip > span').forEach(sp => { const k = SER[txt(sp.querySelector('.en')).toLowerCase()]; const v = sp.querySelector(':scope > b'); if (k && v) r[k] = +txt(v); });
+      return r;
+    }).filter(r => r.y && r.love != null);
+    if (dec.length > 3 && dec.every((r, i) => !i || r.y - dec[i - 1].y === 10) && !out.decades) out.decades = dec;
+  });
+  if (out.decades) {
+    const rows = [...doc.querySelectorAll('.vt .row')];
+    out.decades.forEach(d => {
+      const r = rows.find(x => +txt(x.querySelector('.yr')) === d.y); if (!r) return;
+      d.palace = bi(r.querySelector('.lb > b')); d.age = bi(r.querySelector('.lb small'));
+    });
+  }
   const ms = out.eight.find(x => x.sys === 'tuvi' && /Mệnh/.test(x.label?.vi || '') && !/Thủy|Hỏa|Mộc|Kim|Thổ/.test(x.v));
   if (ms) { out.tuvi.main_stars = /vô chính diệu/i.test(ms.label?.vi || '') ? 'Vô chính diệu' : ms.v; if (ms.gist) out.tuvi.main_note = ms.gist; }
   return out;
@@ -111,6 +130,8 @@ export function mergeSummary(old = {}, b, stamp) {
   if (b.essence) s.essence = b.essence;
   if (b.eight?.length) s.eight = b.eight;
   if (b.years?.length) s.years = b.years;
+  if (b.pyears?.length) s.pyears = b.pyears;
+  if (b.decades?.length) s.decades = b.decades;
   s.book_sync = stamp;
   return s;
 }

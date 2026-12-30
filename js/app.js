@@ -253,28 +253,101 @@ const ELVI = { Fire:'Lửa', Earth:'Đất', Air:'Khí', Water:'Nước' };
 const ELC = { Fire:'#f08a5d', Earth:'#d6b46a', Air:'#9fc3ff', Water:'#6fa3e0' };
 const HANH = { Kim:'#e9e2cf', Mộc:'#7fc58a', Thủy:'#6fa3e0', Hỏa:'#ef7b5a', Thổ:'#d9b26a' };
 const L = (o) => o ? (getLang() === 'vi' ? (o.vi || o.en) : (o.en || o.vi)) || '' : '';
+const PYM = { 1: ['Khởi đầu, gieo hạt', 'Beginnings, planting seeds'], 2: ['Kết nối, kiên nhẫn', 'Partnership, patience'], 3: ['Sáng tạo, giao tiếp', 'Expression, creativity'], 4: ['Xây nền, làm việc chăm', 'Building foundations'], 5: ['Thay đổi, dịch chuyển', 'Change, movement'], 6: ['Gia đình, trách nhiệm', 'Home, care, duty'], 7: ['Lắng lại, học hỏi', 'Stillness, study'], 8: ['Gặt hái, tiền bạc, vị thế', 'Harvest, money, standing'], 9: ['Khép vòng, buông bỏ', 'Closing a cycle, letting go'], 11: ['Trực giác, cảm hứng (bậc thầy của 2)', 'Intuition, inspiration (master 2)'], 22: ['Kiến tạo lớn (bậc thầy của 4)', 'Master builder (master 4)'], 33: ['Yêu thương, chữa lành (bậc thầy của 6)', 'Love, healing (master 6)'] };
+const PYC = ['#ffd27a', '#ffb4a8', '#ff9fd0', '#c9a0ff', '#9fb8ff', '#7fd6e0', '#8fe0b0', '#d6e07f', '#ffbf7f'];
+const SERIES = () => { const vi = getLang() === 'vi'; return [
+  ['love', vi ? 'Tình cảm' : 'Love', '#ff5c72'], ['work', vi ? 'Sự nghiệp & tiền' : 'Work & money', '#4fd18b'],
+  ['home', vi ? 'Nhà & gia đình' : 'Home & family', '#7fb2ff'], ['pressure', vi ? 'Áp lực · cần giữ sức' : 'Pressure · save energy', '#ffd24a']]; };
+const ELG = { Fire: ['#ff3d1f', '#ffb066'], Earth: ['#4a3a2c', '#9a8672'], Air: ['#9aa3ad', '#ffffff'], Water: ['#0b4f9c', '#5fb6ff'] };
+// smooth line through points
+const smooth = (pts) => pts.map((p, i) => { if (!i) return `M${p[0]},${p[1]}`; const p0 = pts[i - 2] || pts[i - 1], p1 = pts[i - 1], p3 = pts[i + 1] || p; const c1 = [p1[0] + (p[0] - p0[0]) / 6, p1[1] + (p[1] - p0[1]) / 6], c2 = [p[0] - (p3[0] - p1[0]) / 6, p[1] - (p3[1] - p1[1]) / 6]; return `C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p[0]},${p[1]}`; }).join(' ');
+
 function insightsHtml(p) {
-  const s = p.summary || {}, vi = getLang() === 'vi';
+  const s = p.summary || {}, vi = getLang() === 'vi', now = new Date().getFullYear(), narrow = innerWidth < 760;
   const main = (s.planets || []).filter(q => !['Chiron', 'North Node'].includes(q.name));
-  const years = s.years || [];
-  if (!main.length && !years.length) return '';
-  let el = '';
+  const years = s.years || [], pys = s.pyears || [], decs = s.decades || [];
+  if (!main.length && !years.length && !pys.length && !decs.length) return '';
+  const who = p.id === state.me.id ? (vi ? 'bạn' : 'you') : esc(shortName(p));
+  let out = '';
+
+  // 1 — the four elements, each on its own bar out of 100%
   if (main.length) {
-    const tot = main.length, pc = Object.keys(ELEM).map(e => [e, Math.round(main.filter(q => ELEM[e].includes(q.sign)).length / tot * 100)]);
-    el = `<div class="card ins-box ins-el"><h4>${vi ? 'Bốn nguyên tố trong lá số' : 'The four elements in the chart'}</h4>
-      <div class="el-stack">${pc.filter(([, v]) => v).map(([e, v]) => `<b style="width:${v}%;background:${ELC[e]}" title="${vi ? ELVI[e] : e} ${v}%"></b>`).join('')}</div>
-      <div class="el-legend">${pc.map(([e, v]) => `<div><i style="background:${ELC[e]}"></i><span>${vi ? ELVI[e] : e}</span><b>${v}%</b></div>`).join('')}</div></div>`;
+    const tot = main.length;
+    out += `<div class="card ins-box ins-el"><h4>${vi ? 'Bốn nguyên tố trong lá số' : 'The four elements in the chart'}</h4>
+      <p class="ins-sub2">${vi ? `Tỉ lệ ${tot} hành tinh chính rơi vào từng nguyên tố.` : `How the ${tot} main planets fall across the elements.`}</p>
+      ${Object.keys(ELEM).map(e => { const v = Math.round(main.filter(q => ELEM[e].includes(q.sign)).length / tot * 100);
+        return `<div class="el-line"><span class="el-name">${vi ? ELVI[e] : e}</span><span class="el-track"><b style="width:${v}%;background:linear-gradient(90deg,${ELG[e][0]},${ELG[e][1]})"></b></span><span class="el-pc">${v}%</span></div>`; }).join('')}</div>`;
   }
-  let yr = '';
+
+  // 3 — the nine-year numerology cycle
+  if (pys.length) {
+    const red = (n) => n === 11 ? 2 : n === 22 ? 4 : n === 33 ? 6 : n;
+    const cur = pys.find(r => r.y === now);
+    out += `<div class="card ins-box ins-py"><h4>${vi ? 'Vòng 9 năm của thần số' : 'The nine-year numerology cycle'}</h4>
+      <p class="ins-sub2">${vi ? 'Thần số chia đời thành những vòng 9 năm: năm 1 gieo hạt, năm 9 khép lại. Mỗi năm mang một nhịp riêng.' : 'Numerology moves in nine-year rounds: year 1 plants, year 9 closes. Each year has its own pace.'}</p>
+      <div class="py-row">${pys.map(r => { const n = red(r.py), m = PYM[r.py] || PYM[n] || ['', ''];
+        return `<button type="button" class="py-c${r.y === now ? ' now' : ''}" style="--h:${n / 9};--pc:${PYC[n - 1] || '#ccc'}" title="${r.y} · ${r.py} · ${vi ? m[0] : m[1]}" data-y="${r.y}" data-n="${r.py}" data-m="${esc(vi ? m[0] : m[1])}"><span class="py-bar"><b>${r.py}</b></span><span class="py-y">'${String(r.y).slice(2)}</span></button>`; }).join('')}</div>
+      <div class="py-read">${cur ? `<b>${now}</b> · ${vi ? 'năm cá nhân' : 'personal year'} <b>${cur.py}</b> — ${esc(vi ? (PYM[cur.py] || PYM[red(cur.py)])[0] : (PYM[cur.py] || PYM[red(cur.py)])[1])}` : ''}</div></div>`;
+  }
+
+  // 2 — year by year, four lines
   if (years.length) {
-    const now = new Date().getFullYear();
-    const R = [['love', vi ? 'Tình cảm' : 'Love', '#e0707e'], ['work', vi ? 'Sự nghiệp & tiền' : 'Work & money', '#6fa3e0'], ['home', vi ? 'Nhà & gia đình' : 'Home & family', '#5fc29a']];
-    const cell = (v, c, nw) => v == null ? '<td></td>' : `<td class="${nw ? 'now' : ''}"><span style="--v:${v / 10};--c:${c}">${v}</span></td>`;
-    yr = `<div class="card ins-box ins-years"><h4>${vi ? 'Năm thuận, năm chững' : 'Bright years, quiet years'}</h4><p class="ins-sub2">${vi ? `Điểm từ 1 đến 10 cho từng mảng đời, theo sách của ${p.id === state.me.id ? 'bạn' : esc(shortName(p))}.` : `Scores from 1 to 10 for each part of life, from ${p.id === state.me.id ? 'your book' : esc(shortName(p)) + '’s book'}.`}</p>
-      <div class="yr-wrap"><table class="yr-heat"><thead><tr><th></th>${years.map(r => `<th class="${r.y === now ? 'now' : ''}">${r.y}</th>`).join('')}</tr></thead>
-      <tbody>${R.map(([k, l, c]) => `<tr><th><i style="background:${c}"></i>${l}</th>${years.map(r => cell(r[k], c, r.y === now)).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+    const W = narrow ? 360 : 1100, H = narrow ? 230 : 330, L = 26, Rr = 10, T = 16, B = 28, iw = W - L - Rr, ih = H - T - B;
+    const X = (i) => L + (years.length === 1 ? iw / 2 : i * iw / (years.length - 1)), Y = (v) => T + ih - v / 10 * ih;
+    let g = '';
+    [0, 5, 10].forEach(v => { g += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" class="lc-grid"/><text x="${L - 6}" y="${Y(v) + 4}" class="lc-ax" text-anchor="end">${v}</text>`; });
+    const ni = years.findIndex(r => r.y === now);
+    if (ni > -1) g += `<rect x="${X(ni) - iw / (years.length - 1) / 2}" y="${T}" width="${iw / (years.length - 1)}" height="${ih}" class="lc-now"/>`;
+    years.forEach((r, i) => { if (!narrow || i % 2 === 0 || r.y === now) g += `<text x="${X(i)}" y="${H - 8}" class="lc-ax${r.y === now ? ' now' : ''}" text-anchor="middle">${narrow ? "'" + String(r.y).slice(2) : r.y}</text>`; });
+    SERIES().forEach(([k, , c]) => {
+      const pts = years.map((r, i) => r[k] == null ? null : [+X(i).toFixed(1), +Y(r[k]).toFixed(1)]).filter(Boolean); if (pts.length < 2) return;
+      if (k !== 'pressure') g += `<path d="${smooth(pts)} L${pts[pts.length - 1][0]},${T + ih} L${pts[0][0]},${T + ih} Z" class="lc-area" data-s="${k}" fill="${c}"/>`;
+      g += `<path d="${smooth(pts)}" class="lc-line" data-s="${k}" stroke="${c}"/>`;
+      const mx = Math.max(...years.map(r => r[k] ?? -1)), bi = years.findIndex(r => r[k] === mx);
+      if (k !== 'pressure') g += `<text x="${X(bi)}" y="${Y(mx) - 9}" class="lc-peak" data-s="${k}" fill="${c}" text-anchor="middle">★</text>`;
+      years.forEach((r, i) => { if (r[k] != null) g += `<circle cx="${X(i)}" cy="${Y(r[k])}" r="${narrow ? 2.6 : 3.4}" class="lc-dot" data-s="${k}" data-i="${i}" fill="${c}"/>`; });
+    });
+    years.forEach((r, i) => { const w = iw / Math.max(1, years.length - 1); g += `<rect x="${X(i) - w / 2}" y="${T}" width="${w}" height="${ih + B}" class="lc-hit" data-i="${i}"/>`; });
+    out += `<div class="card ins-box ins-years" data-years='${JSON.stringify(years)}'><h4>${vi ? 'Năm thuận, năm chững' : 'Bright years, quiet years'}</h4>
+      <p class="ins-sub2">${vi ? `Mỗi đường là một mảng đời, chấm điểm 1–10 theo sách của ${who}. ★ là năm sáng nhất của mảng đó. Chạm vào một năm để xem điểm.` : `Each line is one part of life, scored 1–10 from ${p.id === state.me.id ? 'your' : who + '’s'} book. ★ marks its brightest year. Tap a year to see the scores.`}</p>
+      <div class="lc-legend">${SERIES().map(([k, l, c]) => `<button type="button" class="on" data-s="${k}"><i style="background:${c}"></i>${l}</button>`).join('')}</div>
+      <svg class="lc" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}<line class="lc-cursor" x1="0" x2="0" y1="${T}" y2="${T + ih}"/></svg>
+      <div class="lc-read"></div></div>`;
   }
-  return `<section class="insights">${el}${yr}</section>`;
+
+  // 4 — the ten-year periods of Tử Vi
+  if (decs.length) {
+    const SE = SERIES().slice(0, 3);
+    out += `<div class="card ins-box ins-dec"><h4>${vi ? 'Những chặng 10 năm (đại vận)' : 'The ten-year periods (đại vận)'}</h4>
+      <p class="ins-sub2">${vi ? 'Tử Vi chia đời thành từng chặng 10 năm, mỗi chặng do một cung làm chủ — cung ấy cho biết chặng đó đời xoay quanh điều gì.' : 'Tử Vi divides life into ten-year stretches, each ruled by one palace — the palace tells what that stretch of life turns around.'}</p>
+      <div class="dec-row">${decs.map((d, i) => { const nx = decs[i + 1]?.y ?? d.y + 10, isNow = now >= d.y && now < nx;
+        return `<div class="dec${isNow ? ' now' : ''}"><div class="dec-y">${d.y}–${nx - 1}${isNow ? `<span>${vi ? 'bây giờ' : 'now'}</span>` : ''}</div><div class="dec-p">${esc(L(d.palace) || '')}</div><div class="dec-a">${esc(L(d.age) || '')}</div>
+          <div class="dec-bars">${SE.map(([k, l, c]) => `<div title="${l} ${d[k] ?? ''}"><i style="height:${(d[k] || 0) * 10}%;background:linear-gradient(180deg,${c},${c}55)"></i></div>`).join('')}</div></div>`; }).join('')}</div>
+      <div class="dec-leg">${SE.map(([, l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}</div></div>`;
+  }
+  return `<section class="insights">${out}</section>`;
+}
+
+// make the charts answer a tap or a hover
+function bindCharts(page) {
+  const box = page.querySelector('.ins-years');
+  if (box) {
+    const years = JSON.parse(box.dataset.years), svg = box.querySelector('svg'), read = box.querySelector('.lc-read'), cur = svg.querySelector('.lc-cursor'), off = new Set();
+    const show = (i) => {
+      const r = years[i]; if (!r) return; const hit = svg.querySelector(`.lc-hit[data-i="${i}"]`);
+      const x = +hit.getAttribute('x') + +hit.getAttribute('width') / 2; cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.style.opacity = 1;
+      svg.querySelectorAll('.lc-dot').forEach(d => d.classList.toggle('hot', d.dataset.i == i));
+      read.innerHTML = `<b>${r.y}</b>` + SERIES().filter(([k]) => r[k] != null && !off.has(k)).map(([k, l, c]) => `<span><i style="background:${c}"></i>${l} <b>${r[k]}</b></span>`).join('');
+    };
+    svg.querySelectorAll('.lc-hit').forEach(h => { h.addEventListener('mouseenter', () => show(+h.dataset.i)); h.addEventListener('click', () => show(+h.dataset.i)); });
+    box.querySelectorAll('.lc-legend button').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.s; off.has(k) ? off.delete(k) : off.add(k); b.classList.toggle('on', !off.has(k));
+      svg.querySelectorAll(`[data-s="${k}"]`).forEach(el => el.classList.toggle('off', off.has(k)));
+    }));
+    const ni = years.findIndex(r => r.y === new Date().getFullYear()); show(ni > -1 ? ni : 0);
+  }
+  const py = page.querySelector('.ins-py');
+  if (py) py.querySelectorAll('.py-c').forEach(c => { const f = () => { py.querySelectorAll('.py-c').forEach(x => x.classList.toggle('sel', x === c)); py.querySelector('.py-read').innerHTML = `<b>${c.dataset.y}</b> · ${getLang() === 'vi' ? 'năm cá nhân' : 'personal year'} <b>${c.dataset.n}</b> — ${c.dataset.m}`; }; c.addEventListener('mouseenter', f); c.addEventListener('click', f); });
 }
 
 const CAN = { Giáp: ['Mộc', 'dương'], Ất: ['Mộc', 'âm'], Bính: ['Hỏa', 'dương'], Đinh: ['Hỏa', 'âm'], Mậu: ['Thổ', 'dương'], Kỷ: ['Thổ', 'âm'], Canh: ['Kim', 'dương'], Tân: ['Kim', 'âm'], Nhâm: ['Thủy', 'dương'], Quý: ['Thủy', 'âm'] };
@@ -368,6 +441,7 @@ async function renderProfile(id) {
       <div class="card chartbox"><h4>${I.sigilTuvi()} ${t('chartTuvi')}</h4><div class="frame empty" data-path="${esc(p.tuvi_chart_path || '')}">${I.sigilTuvi()}${t('chartMissing')}</div></div>
       <div class="card chartbox"><h4>${I.sigilAstro()} ${t('chartNatal')}</h4><div class="frame empty" data-path="${esc(p.natal_chart_path || '')}">${I.sigilAstro()}${t('chartMissing')}</div></div>
     </div>`, 'plain');
+  bindCharts(page);
   // a family member's book can be opened from their profile
   sb.from('reports').select('id').eq('kind', 'archive').eq('owner_id', p.id).eq('status', 'published').limit(1).then(({ data }) => {
     if (!data || !data[0] || !page.isConnected) return;
