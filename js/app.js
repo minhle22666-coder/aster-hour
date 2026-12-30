@@ -453,8 +453,8 @@ async function renderProfile(id) {
     ${systemsHtml(p)}
     ${insightsHtml(p)}
     <div class="chartpair">
-      <div class="card chartbox"><h4>${I.sigilTuvi()} ${t('chartTuvi')}</h4><div class="frame empty" data-path="${esc(p.tuvi_chart_path || '')}">${I.sigilTuvi()}${t('chartMissing')}</div></div>
-      <div class="card chartbox"><h4>${I.sigilAstro()} ${t('chartNatal')}</h4><div class="frame empty" data-path="${esc(p.natal_chart_path || '')}">${I.sigilAstro()}${t('chartMissing')}</div></div>
+      <div class="card chartbox"><h4>${I.sigilTuvi()} ${t('chartTuvi')}${isAdmin() ? `<button type="button" class="chart-pen" data-field="tuvi" title="${getLang() === 'vi' ? 'Đổi ảnh' : 'Change picture'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}</h4><div class="frame empty" data-path="${esc(p.tuvi_chart_path || '')}">${I.sigilTuvi()}${t('chartMissing')}</div></div>
+      <div class="card chartbox"><h4>${I.sigilAstro()} ${t('chartNatal')}${isAdmin() ? `<button type="button" class="chart-pen" data-field="natal" title="${getLang() === 'vi' ? 'Đổi ảnh' : 'Change picture'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></button>` : ''}</h4><div class="frame empty" data-path="${esc(p.natal_chart_path || '')}">${I.sigilAstro()}${t('chartMissing')}</div></div>
     </div>`, 'plain');
   bindCharts(page);
   page.querySelector('#avaEdit')?.addEventListener('click', () => askAvatar(true));
@@ -464,13 +464,32 @@ async function renderProfile(id) {
     const vi = getLang() === 'vi', mine = p.id === state.me.id;
     page.querySelector('.profile-head > div')?.insertAdjacentHTML('beforeend', `<div style="margin-top:14px"><a class="btn btn-lux btn-sm" href="#/read/${data[0].id}">${I.icon.book} <span>${mine ? (vi ? 'Mở cuốn sách của tôi' : 'Open my book') : (vi ? 'Đọc cuốn sách của ' : 'Read the book of ') + esc(shortName(p))}</span></a></div>`);
   });
-  for (const fr of $$('.frame[data-path]', page)) {
-    const path = fr.dataset.path; if (!path) continue;
-    const url = await signedUrl('charts', path);
-    if (!url) continue;
+  const showChart = async (fr) => {
+    const path = fr.dataset.path; if (!path) return;
+    const url = await signedUrl('charts', path); if (!url) return;
     fr.classList.remove('empty'); fr.innerHTML = `<img src="${esc(url)}" alt="" title="${t('enlarge')}">`;
-    fr.addEventListener('click', () => lightbox(url));
-  }
+    fr.onclick = () => lightbox(url);
+  };
+  // the keeper can drop a new chart picture straight onto anyone's profile
+  page.querySelectorAll('.chart-pen').forEach(b => b.addEventListener('click', () => {
+    const field = b.dataset.field, col = field === 'tuvi' ? 'tuvi_chart_path' : 'natal_chart_path', fr = b.closest('.chartbox').querySelector('.frame');
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const file = inp.files[0]; if (!file) return;
+      fr.classList.add('busy'); b.disabled = true;
+      try {
+        const path = `people/${p.id}/${field}-${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`;
+        const { error } = await sb.storage.from('charts').upload(path, file, { contentType: file.type }); if (error) throw error;
+        const old = p[col];
+        const { error: e2 } = await sb.from('profiles').update({ [col]: path }).eq('id', p.id); if (e2) throw e2;
+        if (old) sb.storage.from('charts').remove([old]);
+        p[col] = path; const pp = person(p.id); if (pp) pp[col] = path; fr.dataset.path = path;
+        await showChart(fr); toast(getLang() === 'vi' ? 'Đã đổi ảnh' : 'Picture updated');
+      } catch (e) { fail(e); } finally { fr.classList.remove('busy'); b.disabled = false; }
+    };
+    inp.click();
+  }));
+  for (const fr of $$('.frame[data-path]', page)) await showChart(fr);
 }
 
 function renderSettings() {
