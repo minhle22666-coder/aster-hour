@@ -1630,3 +1630,7 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
 .r-bond .kin-chip { grid-template-columns: 26px auto auto; }
 .r-bond .kc-n { width: auto; max-width: 96px; }
 @media (max-width: 640px) { .kin-slide .kin-chip, .r-bond .kin-chip { grid-template-columns: 24px auto auto; } .kin-slide .kc-n { max-width: 90px; } }
+/* v33 — less empty space between the welcome and Your circle */
+.home-hero { min-height: calc(80vh - 86px); padding: 6vh 0 0; }
+.home-div { margin: 4vh 0 3.5vh; }
+.kin-sec > .eyebrow { margin-top: 0; }
