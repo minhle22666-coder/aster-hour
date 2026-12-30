@@ -3,6 +3,7 @@ import { sb, rpc, signedUrl, SUPABASE_KEY } from './sb.js';
 import { t, getLang } from './i18n.js';
 import * as I from './icons.js';
 import { esc, $, $$, initials, toast, fail, modal, timeAgo } from './ui.js';
+import { readBook, mergeSummary } from './bookdata.js';
 import { state, refreshPeople, nameOf, person, relationWith, avIn } from './app.js';
 
 let page, tab = 'accounts';
@@ -99,6 +100,7 @@ async function groupsList() { const { data } = await sb.from('groups').select('*
 // ---------------- reports ----------------
 async function reports(body) {
   const { data: list, error } = await sb.from('reports').select('*').order('updated_at', { ascending: false });
+  if (!error && list) setTimeout(() => syncAllBooks(list), 400);
   if (error) return fail(error);
   body.innerHTML = `
     <div class="card panel"><h3>${I.icon.upload} ${t('uploadReport')}</h3>
@@ -143,6 +145,7 @@ async function reports(body) {
       const { data: row, error } = await sb.from('reports').insert({ kind: f.kind.value, owner_id: f.owner.value, partner_id: conn ? f.partner.value : null, relation: conn ? f.relation.value : null, title: f.title.value.trim() || file.name.replace(/\.html?$/i, ''), lang: 'vi', status: f.status.value }).select().single();
       if (error) throw error;
       try { await uploadHtml(row.id, file, setP); } catch (upErr) { await sb.from('reports').delete().eq('id', row.id); throw upErr; }
+      if (row.kind === 'archive') { try { const { data: fresh } = await sb.from('reports').select('updated_at').eq('id', row.id).single(); await syncFromBook(row.owner_id, await file.text(), fresh?.updated_at); } catch (e) { console.warn('profile sync', e); } }
       // a new book replaces the older one for the same person (or the same pair)
       let q = sb.from('reports').select('id,storage_path').eq('kind', row.kind).eq('owner_id', row.owner_id).neq('id', row.id);
       q = row.partner_id ? q.eq('partner_id', row.partner_id) : q.is('partner_id', null);
@@ -182,6 +185,29 @@ async function reports(body) {
   });
 }
 const safe = (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.\-]+/g, '_').slice(-80);
+// what a personal book says about its owner goes onto their profile
+async function syncFromBook(ownerId, html, stamp) {
+  const b = readBook(html); const p = person(ownerId); if (!p) return false;
+  const upd = { summary: mergeSummary(p.summary, b, stamp) };
+  if (b.birth_date) upd.birth_date = b.birth_date;
+  if (b.birth_time) upd.birth_time = b.birth_time;
+  if (b.birth_place) upd.birth_place = b.birth_place;
+  const { error } = await sb.from('profiles').update(upd).eq('id', ownerId); if (error) throw error;
+  Object.assign(p, upd); return true;
+}
+// books uploaded before this existed (or edited since) are read once, quietly, when the Reports tab opens
+let syncing = false;
+async function syncAllBooks(reports) {
+  if (syncing) return; syncing = true; let n = 0;
+  try {
+    for (const r of reports.filter(r => r.kind === 'archive' && r.storage_path)) {
+      const p = person(r.owner_id); if (!p || p.summary?.book_sync === r.updated_at) continue;
+      try { const { data: blob } = await sb.storage.from('reports').download(r.storage_path); if (blob && await syncFromBook(r.owner_id, await blob.text(), r.updated_at)) n++; } catch (e) { console.warn('sync', e); }
+    }
+    if (n) { toast(getLang() === 'vi' ? `Đã cập nhật hồ sơ của ${n} người từ sách` : `Updated ${n} profile${n > 1 ? 's' : ''} from their books`); await refreshPeople(); }
+  } finally { syncing = false; }
+}
+
 async function uploadHtml(id, file, onProgress) {
   const path = `${id}.html`;
   // a signed upload lets us watch the bytes go, so the button can show real progress

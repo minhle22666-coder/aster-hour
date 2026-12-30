@@ -244,6 +244,65 @@ export const zodiacGlyph = (sign) => { const g = ZODIAC[(sign || '').trim().toLo
 function slogan(tag = 'div') {
   return `<${tag} class="slogan"><span class="s1">${t('tagline1')}</span><span class="s2">${t('tagline2')}</span></${tag}>`;
 }
+// ---- profile insights: the person in a glance, drawn from their book ----
+const ZS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
+const ZVI = { Aries:'Bạch Dương', Taurus:'Kim Ngưu', Gemini:'Song Tử', Cancer:'Cự Giải', Leo:'Sư Tử', Virgo:'Xử Nữ', Libra:'Thiên Bình', Scorpio:'Thiên Yết', Sagittarius:'Nhân Mã', Capricorn:'Ma Kết', Aquarius:'Bảo Bình', Pisces:'Song Ngư' };
+const PG = { Sun:'☉', Moon:'☽', Mercury:'☿', Venus:'♀', Mars:'♂', Jupiter:'♃', Saturn:'♄', Uranus:'♅', Neptune:'♆', Pluto:'♇', Chiron:'⚷', 'North Node':'☊' };
+const ELEM = { Fire:['Aries','Leo','Sagittarius'], Earth:['Taurus','Virgo','Capricorn'], Air:['Gemini','Libra','Aquarius'], Water:['Cancer','Scorpio','Pisces'] };
+const ELVI = { Fire:'Lửa', Earth:'Đất', Air:'Khí', Water:'Nước' };
+const ELC = { Fire:'#f08a5d', Earth:'#d6b46a', Air:'#9fc3ff', Water:'#6fa3e0' };
+const HANH = { Kim:'#e9e2cf', Mộc:'#7fc58a', Thủy:'#6fa3e0', Hỏa:'#ef7b5a', Thổ:'#d9b26a' };
+const L = (o) => o ? (getLang() === 'vi' ? (o.vi || o.en) : (o.en || o.vi)) || '' : '';
+function miniWheel(s) {
+  const a = s.astrology || {}, P = (s.planets || []).filter(p => PG[p.name]);
+  if (!P.length) return '';
+  const R = 110, c = 120, ai = ZS.indexOf(a.rising), ascLon = ai < 0 ? 0 : ai * 30 + (a.rising_deg ?? 15);
+  const pt = (lon, r) => { const th = (180 + (lon - ascLon)) * Math.PI / 180; return [c + r * Math.cos(th), c - r * Math.sin(th)]; };
+  let g = `<circle cx="${c}" cy="${c}" r="${R}" class="w-o"/><circle cx="${c}" cy="${c}" r="${R - 22}" class="w-i"/><circle cx="${c}" cy="${c}" r="34" class="w-c"/>`;
+  ZS.forEach((z, k) => {
+    const [x1, y1] = pt(k * 30, R), [x2, y2] = pt(k * 30, R - 22); g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="w-l"/>`;
+    const [tx, ty] = pt(k * 30 + 15, R - 11); const el = Object.keys(ELEM).find(e => ELEM[e].includes(z));
+    g += `<text x="${tx}" y="${ty}" class="w-z" fill="${ELC[el]}">${zodiacGlyph(z)}</text>`;
+  });
+  if (ai >= 0) { const [x1, y1] = pt(ascLon, R), [x2, y2] = pt(ascLon + 180, R); g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="w-asc"/><text x="${x1 - 4}" y="${y1 - 6}" class="w-at">ASC</text>`; }
+  const ord = P.map(p => ({ ...p, lon: ZS.indexOf(p.sign) * 30 + p.deg })).sort((x, y) => x.lon - y.lon);
+  let prev = -99, lane = 0;
+  ord.forEach(p => {
+    lane = p.lon - prev < 9 ? (lane + 1) % 3 : 0; prev = p.lon;
+    const r = R - 36 - lane * 15, [x, y] = pt(p.lon, r), [dx, dy] = pt(p.lon, R - 22);
+    g += `<line x1="${dx}" y1="${dy}" x2="${x}" y2="${y}" class="w-t"/><text x="${x}" y="${y}" class="w-p${p.name === 'Sun' || p.name === 'Moon' ? ' big' : ''}"><title>${p.name} · ${p.sign} ${p.deg}°</title>${PG[p.name]}</text>`;
+  });
+  return `<svg viewBox="0 0 240 240" class="mini-wheel" role="img" aria-label="Birth chart">${g}</svg>`;
+}
+function insightsHtml(p) {
+  const s = p.summary || {}, vi = getLang() === 'vi', a = s.astrology || {}, n = s.numerology || {}, v = s.tuvi || {};
+  if (!s.essence && !(s.planets || []).length && !(s.eight || []).length) return '';
+  // elements of the ten planets
+  const main = (s.planets || []).filter(q => !['Chiron', 'North Node'].includes(q.name));
+  const cnt = Object.fromEntries(Object.keys(ELEM).map(e => [e, main.filter(q => ELEM[e].includes(q.sign)).length]));
+  const tot = Math.max(1, main.length);
+  const bars = main.length ? `<div class="el-bars">${Object.keys(ELEM).map(e => `<div class="el-row"><span>${vi ? ELVI[e] : e}</span><i><b style="width:${cnt[e] / tot * 100}%;background:${ELC[e]}"></b></i><em>${cnt[e]}</em></div>`).join('')}</div>` : '';
+  const big3 = [['☉', vi ? 'Mặt Trời' : 'Sun', a.sun], ['☽', vi ? 'Mặt Trăng' : 'Moon', a.moon], ['↑', vi ? 'Cung mọc' : 'Rising', a.rising]].filter(x => x[2])
+    .map(([g, l, z]) => `<div class="b3"><span class="b3g">${g}</span><span class="b3l">${l}</span><span class="b3z">${zodiacGlyph(z)} ${vi ? ZVI[z] || z : z}</span></div>`).join('');
+  const NL = [['life_path', vi ? 'Chủ đạo' : 'Life path'], ['expression', vi ? 'Sứ mệnh' : 'Expression'], ['soul_urge', vi ? 'Linh hồn' : 'Soul'], ['personality', vi ? 'Nhân cách' : 'Personality']];
+  const nums = NL.filter(([k]) => n[k] != null).map(([k, l]) => `<div class="nm-m"><span class="nm-n">${n[k]}</span><span class="nm-l">${l}</span><span class="nm-t">${esc(L((n.notes || {})[k]))}</span></div>`).join('');
+  const hanh = (v.element || '').split(' ').pop(), hc = HANH[hanh] || '#d8bf94';
+  const tv = v.element || v.year || v.main_stars ? `<div class="tv-badge" style="--hc:${hc}"><span class="tv-orb">${esc(hanh || '')}</span><div><b>${esc(v.element || '')}</b><span>${esc(v.year || '')}</span>${v.main_stars ? `<em>${vi ? 'Mệnh' : 'Life palace'}: ${esc(v.main_stars)}</em>` : ''}</div></div>` : '';
+  const SYS = { tuvi: ['Tử Vi', '#e0b470'], astro: [vi ? 'Bản đồ sao' : 'Birth chart', '#9fc3ff'], num: [vi ? 'Thần số' : 'Numerology', '#c9a0ff'] };
+  const eight = (s.eight || []).map((c, i) => `<button type="button" class="ins-card" style="--sc:${SYS[c.sys]?.[1] || '#d8bf94'};animation-delay:${i * 50}ms">
+      <span class="ic-sys">${SYS[c.sys]?.[0] || ''} · ${esc(L(c.label))}</span><span class="ic-v">${esc(c.v)}</span><span class="ic-g">${esc(L(c.gist))}</span>
+      <span class="ic-more"><b>${esc(L(c.head))}</b>${esc(L(c.text))}</span></button>`).join('');
+  return `<section class="insights">
+    ${s.essence ? `<blockquote class="ins-essence">${esc(L(s.essence))}</blockquote>` : ''}
+    <div class="ins-row">
+      ${main.length ? `<div class="card ins-box"><h4>${I.sigilAstro()} ${vi ? 'Bầu trời lúc bạn sinh' : 'The sky you were born under'}</h4><div class="ins-astro">${miniWheel(s)}<div>${big3}${bars}</div></div></div>` : ''}
+      ${nums ? `<div class="card ins-box"><h4>${I.sigilNum ? I.sigilNum() : '✦'} ${vi ? 'Những con số của bạn' : 'Your numbers'}</h4><div class="nm-grid">${nums}</div></div>` : ''}
+      ${tv ? `<div class="card ins-box"><h4>${I.sigilTuvi()} ${vi ? 'Tử Vi trong một dòng' : 'Tử Vi in a line'}</h4>${tv}</div>` : ''}
+    </div>
+    ${eight ? `<h3 class="ins-h">${vi ? 'Tám điều làm nên ' : 'Eight things that make '}${p.id === state.me.id ? (vi ? 'bạn' : 'you') : esc(shortName(p))}</h3><p class="ins-sub">${vi ? 'Chạm vào từng thẻ để đọc vì sao.' : 'Tap a card to read why.'}</p><div class="ins-grid">${eight}</div>` : ''}
+  </section>`;
+}
+
 function systemsHtml(p) {
   const s = p.summary || {}; const a = s.astrology || {}, n = s.numerology || {}, v = s.tuvi || {};
   const row = (label, val) => `<dt>${label}</dt><dd class="${val ? '' : 'nil'}">${val ? esc(val) : t('notYet')}</dd>`;
@@ -319,11 +378,13 @@ async function renderProfile(id) {
       <div><div class="eyebrow">${t('profileOf')}</div><h1>${esc(nameOf(p))}</h1>
       <div class="meta">${p.full_name && p.full_name !== nameOf(p) ? esc(p.full_name) + ' · ' : ''}${born}</div><div style="margin-top:6px">${p.role === 'admin' ? `<span class="chip admin">${t('admin')}</span>` : ''}${chips}</div></div>
     </section>
+    ${insightsHtml(p)}
     ${systemsHtml(p)}
     <div class="chartpair">
       <div class="card chartbox"><h4>${I.sigilTuvi()} ${t('chartTuvi')}</h4><div class="frame empty" data-path="${esc(p.tuvi_chart_path || '')}">${I.sigilTuvi()}${t('chartMissing')}</div></div>
       <div class="card chartbox"><h4>${I.sigilAstro()} ${t('chartNatal')}</h4><div class="frame empty" data-path="${esc(p.natal_chart_path || '')}">${I.sigilAstro()}${t('chartMissing')}</div></div>
     </div>`, 'plain');
+  page.querySelectorAll('.ins-card').forEach(b => b.addEventListener('click', () => b.classList.toggle('open')));
   // a family member's book can be opened from their profile
   sb.from('reports').select('id').eq('kind', 'archive').eq('owner_id', p.id).eq('status', 'published').limit(1).then(({ data }) => {
     if (!data || !data[0] || !page.isConnected) return;
