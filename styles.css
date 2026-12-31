@@ -1634,3 +1634,19 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
 .home-hero { min-height: calc(80vh - 86px); padding: 6vh 0 0; }
 .home-div { margin: 4vh 0 3.5vh; }
 .kin-sec > .eyebrow { margin-top: 0; }
+/* v34 — login edge light drawn as an SVG stroke (the old mask trick broke into a square block on some phones) */
+.login-card .edge-run { display: none; }
+.login-card .edge-run2 { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 4; filter: drop-shadow(0 0 4px #ffb560) drop-shadow(0 0 10px rgba(255,140,50,.6)); }
+.login-card .edge-run2 rect { fill: none; stroke: #ffe7bf; stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 9 91; stroke-dashoffset: 18; opacity: 0; animation: edgeRun2 6s cubic-bezier(.5,.1,.35,1) infinite; }
+
+@keyframes edgeRun2 { 0% { stroke-dashoffset: 20; opacity: 0; } 8% { opacity: 1; } 46% { opacity: 1; } 58% { stroke-dashoffset: -26; opacity: 0; } 100% { stroke-dashoffset: -26; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .login-card .edge-run2 rect { animation: none; } }
+/* corner glow as an SVG stroke too, and the warm light fills the whole card so it has no hard box edge */
+.login-card .corner-fire { display: none; }
+.login-card .corner-fire2 { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3; }
+.login-card .corner-fire2 rect { fill: none; stroke-width: 2; stroke-dasharray: 40 60; stroke-dashoffset: 20; animation: cfBreath 5.5s ease-in-out infinite alternate; }
+@keyframes cfBreath { from { opacity: .55; } to { opacity: 1; } }
+.login-card .card-light { inset: 0; left: 0; top: 0; width: 100%; height: 100%; border-radius: inherit; overflow: hidden;
+  background: radial-gradient(ellipse 62% 44% at 0% 0%, rgba(255,150,60,.24), rgba(255,120,40,.07) 55%, rgba(255,120,40,0) 100%); }
+.login-card .card-light::after { width: 160px; height: 160px; background: radial-gradient(circle at 0 0, rgba(255,170,90,.5), rgba(255,140,60,0) 70%); }
+@media (prefers-reduced-motion: reduce) { .login-card .corner-fire2 rect { animation: none; } }

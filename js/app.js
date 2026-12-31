@@ -53,7 +53,7 @@ function renderLogin(errMsg = '') {
       <div class="sys-row"><span>${I.sigilAstro()} ${t('sysAstro')}</span><span>${I.sigilNum()} ${t('sysNum')}</span><span>${I.sigilTuvi()} ${t('sysTuvi')}</span></div>
     </section>
     <section class="glass login-card fade-in" style="animation-delay:.15s">
-      <span class="corner-fire" aria-hidden="true"></span><img class="corner-star" src="/assets/glint.webp" alt="" aria-hidden="true"><span class="card-light" aria-hidden="true"></span><span class="edge-run" aria-hidden="true"><i></i></span>
+      <svg class="corner-fire2" aria-hidden="true"><defs><radialGradient id="cfG" cx="0" cy="0" r="0.5" fx="0" fy="0"><stop offset="0" stop-color="#fff0cf"/><stop offset=".4" stop-color="#ffc47a" stop-opacity=".7"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient></defs><rect x="0" y="0" width="100%" height="100%" rx="24" ry="24" pathLength="100" stroke="url(#cfG)"/></svg><img class="corner-star" src="/assets/glint.webp" alt="" aria-hidden="true"><span class="card-light" aria-hidden="true"></span><svg class="edge-run2" aria-hidden="true"><rect class="er-w" x="0" y="0" width="100%" height="100%" rx="24" ry="24" pathLength="100"/></svg>
       <div class="head"><h2>${t('welcomeBack')}</h2><div class="sub">${t('stepIn')}</div></div>
       <form id="loginForm" autocomplete="on" novalidate>
         <div class="field">${I.icon.user}<input id="u" name="username" autocomplete="username" placeholder="${t('username')}" aria-label="${t('username')}" required></div>
