@@ -1367,8 +1367,8 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
 }
 #userMenu { background: linear-gradient(180deg, #0d1224, #080b17) !important; }
 /* friends' portraits: no ring, they breathe */
-.pp-card .avatar { border: 0 !important; box-shadow: 0 0 18px rgba(var(--gc, 216,191,148),.25); animation: breathe 4.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
-@keyframes breathe { 0%,100% { transform: scale(1); box-shadow: 0 0 10px rgba(var(--gc, 216,191,148),.18); } 50% { transform: scale(1.06); box-shadow: 0 0 26px rgba(var(--gc, 216,191,148),.45); } }
+.pp-card .avatar { border: 0 !important; box-shadow: 0 0 18px rgba(var(--gc, 216,191,148),.25); animation: ppBreathe 4.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes ppBreathe { 0%,100% { transform: scale(1); box-shadow: 0 0 10px rgba(var(--gc, 216,191,148),.18); } 50% { transform: scale(1.06); box-shadow: 0 0 26px rgba(var(--gc, 216,191,148),.45); } }
 @media (prefers-reduced-motion: reduce) { .pp-card .avatar { animation: none; } }
 /* keeper's pen on the chart pictures */
 .chartbox h4 { display: flex; align-items: center; gap: 10px; }
@@ -1652,3 +1652,4 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .login-card .corner-fire2 rect { animation: none; } }
 .login-card .corner-fire2 { display: none; }
 .login-card .card-light::after { animation: none; box-shadow: none; transform: none; }
+.login-card .card-light, .login-card .card-light::after { animation: none !important; transform: none !important; box-shadow: none !important; }
