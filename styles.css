@@ -1650,3 +1650,4 @@ body:has(#userMenu.open) #onlineDock { opacity: 0; pointer-events: none; }
   background: radial-gradient(ellipse 62% 44% at 0% 0%, rgba(255,150,60,.24), rgba(255,120,40,.07) 55%, rgba(255,120,40,0) 100%); }
 .login-card .card-light::after { width: 160px; height: 160px; background: radial-gradient(circle at 0 0, rgba(255,170,90,.5), rgba(255,140,60,0) 70%); }
 @media (prefers-reduced-motion: reduce) { .login-card .corner-fire2 rect { animation: none; } }
+.login-card .corner-fire2 { display: none; }
